@@ -82,18 +82,7 @@ function getSheetDataAsObjects(sheetName) {
 function getMembers(onlyActive) {
   var allMembers = getSheetDataAsObjects(SHEETS.MEMBERS);
   if (!allMembers || allMembers.length === 0) {
-    return [
-      { MemberID: 'MB009', FullName: 'Nguyễn Tiến Sỹ', Role: 'Team Lead', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB001', FullName: 'Nguyễn Minh Tú', Role: 'Annotator + QC', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB010', FullName: 'Nguyễn Văn Tuyển', Role: 'Annotator + QC', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB002', FullName: 'Dư Văn Sang', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB003', FullName: 'Ngô Văn Cao', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB004', FullName: 'Nguyễn Công Bình', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB005', FullName: 'Nguyễn Hữu Dũng', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB006', FullName: 'Phạm Văn Thân', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB007', FullName: 'Bạch Khánh An', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB008', FullName: 'Trần Minh Hiếu', Role: 'Annotator', DailyTarget: 20, Status: 'Active' }
-    ];
+    return [];
   }
   if (onlyActive) {
     var activeList = allMembers.filter(function(m) {
@@ -162,7 +151,7 @@ function deleteMember(memberId) {
   var sheet = getSheet(SHEETS.MEMBERS);
   var values = sheet.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
-    if (values[i][0] == memberId) {
+    if (String(values[i][0]).trim() === String(memberId).trim()) {
       sheet.deleteRow(i + 1);
       return { success: true, message: 'Đã xóa thành viên thành công!' };
     }
@@ -581,7 +570,7 @@ function saveDailyLog(logData) {
                     (logData.Note && String(logData.Note).toLowerCase().indexOf('hoàn thành') !== -1);
 
     var rawTarget = parseFloat(logData.TargetPerDay);
-    var target = 120;
+    var target = 2000;
     if (isDoneJob) {
       target = output > 0 ? output : 0;
     } else if (!isNaN(rawTarget) && rawTarget > 0) {
@@ -977,7 +966,7 @@ function getAllMembersWithRoles() {
   return {
     success: true,
     members: members,
-    rolesList: ['Annotator', 'Annotator + QC', 'Team Lead']
+    rolesList: ['Annotator', 'Annotator + QC', 'QC', 'Team Lead']
   };
 }
 
@@ -1170,7 +1159,7 @@ function getAttendanceHistory(fromDate, toDate) {
 }
 
 // ============================================================================
-// 11. ĐÁNH GIÁ ATTITUDE THÀNH VIÊN THEO TUẦN (ATTITUDE EVALUATION)
+// 11. ĐÁNH GIÁ NĂNG LỰC THÀNH VIÊN THEO TUẦN (4 TIÊU CHÍ: NS 30%, CL 40%, SL 15%, YT 15%)
 // ============================================================================
 
 /**
@@ -1186,67 +1175,353 @@ function getMemberInitials(name) {
 }
 
 /**
- * Phân loại theo chuẩn tham chiếu VinFast OJT / TTS (Thang 1-100)
- * Mốc quy chuẩn:
- * - 90 - 100: L3
- * - 80 - 89: L2
- * - 70 - 79: L2
- * - 50 - 69: L1
- * - Dưới 50: < L1 (Chưa đạt)
+ * Phân loại điểm số theo 5 mức chuẩn tham chiếu VinFast (Thang 1-100)
+ * Xếp loại chung: L3 >= 90, L2 từ 70 đến 89, L1 dưới 70
+ * - 90 - 100: Xuất sắc (L3)
+ * - 80 - 89: Tốt (L2 cao)
+ * - 70 - 79: Đạt (L2 thấp)
+ * - 60 - 69: Cần cải thiện (L1)
+ * - Dưới 60: Chưa đạt (< L1)
  */
 function classifyEvaluationScore(score) {
   var s = Math.round(Number(score) || 0);
   if (s >= 90) {
     return {
       level: 'L3',
+      subLevel: 'Xuất sắc',
       bracket: '90 - 100',
       badgeClass: 'badge-l3',
       fillClass: 'fill-l3',
       borderClass: 'card-border-l3',
-      color: '#10b981'
+      color: '#10b981',
+      label: 'L3 (Xuất sắc)'
     };
   } else if (s >= 80) {
     return {
       level: 'L2',
+      subLevel: 'Tốt (L2 cao)',
       bracket: '80 - 89',
       badgeClass: 'badge-l2',
       fillClass: 'fill-l2',
       borderClass: 'card-border-l2',
-      color: '#2563eb'
+      color: '#2563eb',
+      label: 'L2 (Tốt)'
     };
   } else if (s >= 70) {
     return {
       level: 'L2',
+      subLevel: 'Đạt (L2 thấp)',
       bracket: '70 - 79',
-      badgeClass: 'badge-l2',
-      fillClass: 'fill-l2',
-      borderClass: 'card-border-l2',
-      color: '#0284c7'
+      badgeClass: 'badge-l2-low',
+      fillClass: 'fill-l2-low',
+      borderClass: 'card-border-l2-low',
+      color: '#0284c7',
+      label: 'L2 (Đạt)'
     };
-  } else if (s >= 50) {
+  } else if (s >= 60) {
     return {
       level: 'L1',
-      bracket: '50 - 69',
-      badgeClass: 'badge-l1',
-      fillClass: 'fill-l1',
-      borderClass: 'card-border-l1',
-      color: '#ea580c'
+      subLevel: 'Cần cải thiện',
+      bracket: '60 - 69',
+      badgeClass: 'badge-l1-mid',
+      fillClass: 'fill-l1-mid',
+      borderClass: 'card-border-l1-mid',
+      color: '#f59e0b',
+      label: 'L1 (Cần cải thiện)'
     };
   } else {
     return {
-      level: '< L1',
-      bracket: 'Dưới 50',
+      level: 'L1',
+      subLevel: 'Chưa đạt',
+      bracket: 'Dưới 60',
       badgeClass: 'badge-below',
       fillClass: 'fill-below',
       borderClass: 'card-border-below',
-      color: '#dc2626'
+      color: '#ef4444',
+      label: 'L1 (Chưa đạt)'
     };
   }
 }
 
 /**
- * Lấy dữ liệu Đánh giá Năng lực thành viên theo tuần (Attitude 20% - Skill 50% - Output 30%)
- * Chuẩn hóa theo Thang Đánh Giá Tham Chiếu VinFast (Thang 1-100, L1, L2, L3)
+ * Cấu hình ngưỡng số liệu định lượng mặc định cho 5 mức điểm
+ * Có thể điều chỉnh được bởi Team Lead qua cài đặt EVAL_THRESHOLDS
+ */
+function getDefaultEvaluationThresholds() {
+  return {
+    annotator: {
+      // 1. Năng suất (30%) - Sản lượng chuẩn 1.200/ngày (TB các ngày có số liệu, bỏ qua Done job & nghỉ)
+      output_standard: 1200,
+      output_l3: 2000,       // >= 2.000: Xuất sắc (90-100)
+      output_l2_high: 1200,  // >= 1.200: Tốt (80-89)
+      output_l2_low: 900,    // 900 - 1.199: Đạt (70-79)
+      output_l1: 600,        // 600 - 899: Cần cải thiện (60-69)
+      // Dưới 600: Chưa đạt (<60)
+
+      // 2. Chất lượng (40%) - Tỉ lệ đúng Accuracy (%)
+      acc_l3: 98.0,          // >= 98%: 90-100
+      acc_l2_high: 95.0,     // 95.0% - 97.9%: 80-89
+      acc_l2_low: 90.0,      // 90.0% - 94.9%: 70-79
+      acc_l1: 80.0,          // 80.0% - 89.9%: 60-69
+      // Dưới 80%: <60
+
+      // 3. Hiệu quả sửa lỗi (15%) - Tỉ lệ Rework (%)
+      rework_l3: 2.0,        // <= 2.0%: 90-100
+      rework_l2_high: 5.0,   // 2.1% - 5.0%: 80-89
+      rework_l2_low: 10.0,   // 5.1% - 10.0%: 70-79
+      rework_l1: 18.0        // 10.1% - 18.0%: 60-69
+      // Trên 18%: <60
+    },
+    qc: {
+      // 1. Năng suất QC (30%) - Khối lượng kiểm tra so với định mức (%)
+      volume_l3: 120,        // >= 120%: 90-100
+      volume_l2_high: 100,   // 100% - 119%: 80-89
+      volume_l2_low: 85,     // 85% - 99%: 70-79
+      volume_l1: 70,         // 70% - 84%: 60-69
+
+      // 2. Chất lượng QC (40%) - Độ chính xác phân loại lỗi (%)
+      acc_l3: 99.0,
+      acc_l2_high: 96.0,
+      acc_l2_low: 92.0,
+      acc_l1: 85.0,
+
+      // 3. Hiệu quả sửa lỗi QC (15%) - Tỉ lệ bỏ sót lỗi Miss rate (%)
+      miss_l3: 1.0,          // <= 1.0%: 90-100
+      miss_l2_high: 3.0,     // 1.1% - 3.0%: 80-89
+      miss_l2_low: 6.0,      // 3.1% - 6.0%: 70-79
+      miss_l1: 10.0          // 6.1% - 10.0%: 60-69
+    }
+  };
+}
+
+/**
+ * Lấy Bảng Thang Điểm Tham Chiếu (Rubric 5 mức) chi tiết cho từng vai trò và chỉ số con
+ */
+function getDefaultEvaluationRubric() {
+  return [
+    // ---------------- ANNOTATOR ----------------
+    {
+      role: 'Annotator',
+      criterion: 'Năng suất (30%)',
+      subCriterion: 'Sản lượng đối tượng/ngày',
+      detailNote: 'Chuẩn 1.200 đối tượng/ngày (tính TB các ngày có số liệu, bỏ qua ngày "Done job" và ngày nghỉ)',
+      l3: 'TB ≥ 2.000/ngày, năng suất vượt bậc, duy trì ổn định cả tuần.',
+      l2_high: 'TB 1.200 – 1.999/ngày (đạt & vượt chuẩn 1.200 đối tượng/ngày).',
+      l2_low: 'TB 900 – 1.199/ngày hoặc sản lượng dao động thất thường giữa các ngày.',
+      l1_mid: 'TB 600 – 899/ngày, thao tác còn chậm, chưa đạt chuẩn.',
+      below_60: 'Dưới 600/ngày, năng suất rất thấp, chưa đáp ứng yêu cầu tối thiểu.'
+    },
+    {
+      role: 'Annotator',
+      criterion: 'Năng suất (30%)',
+      subCriterion: 'Tiến độ hoàn thành job',
+      detailNote: 'Đo lường việc nộp job đúng hoặc sớm hơn deadline được giao',
+      l3: 'Hoàn thành sớm hơn deadline (Done job sớm), sẵn sàng nhận thêm task hỗ trợ team.',
+      l2_high: 'Hoàn thành 100% job đúng hạn cam kết, không để tồn đọng.',
+      l2_low: 'Đúng hạn 90%–95%, có task hoàn thành sát giờ deadline, cần nhắc nhở nhẹ.',
+      l1_mid: 'Trễ hạn 1–2 lần trong tuần, ảnh hưởng nhẹ đến khâu QC kiểm tra.',
+      below_60: 'Thường xuyên trễ deadline (> 2 lần/tuần), gây gián đoạn dây chuyền của nhóm.'
+    },
+    {
+      role: 'Annotator',
+      criterion: 'Chất lượng (40%)',
+      subCriterion: 'Độ chính xác Annotation & Kiểm soát lỗi',
+      detailNote: 'Tỉ lệ đúng khi QC kiểm tra (Accuracy %) & Theo dõi các lỗi: box bay, box chìm, missing box, sai kích thước (rộng/hở point), nhảy ID, nghiêng, sai hướng, sai attribute',
+      l3: 'Accuracy ≥ 98%, 0 lỗi Critical; không mắc lỗi cơ bản (box bay, chìm, missing box, hở point, nhảy ID, sai attribute). Bounding box ôm sát mượt mà.',
+      l2_high: 'Accuracy 95.0% – 97.9%, rất ít lỗi nhỏ (Minor), không lặp lỗi hệ thống; nắm vững guideline 3D LiDAR.',
+      l2_low: 'Accuracy 90.0% – 94.9%, thỉnh thoảng còn lỗi bo khung hở point hoặc nhầm lẫn attribute phụ.',
+      l1_mid: 'Accuracy 80.0% – 89.9%, còn nhiều lỗi missing box, nhảy ID hoặc góc xoay nghiêng chưa chuẩn.',
+      below_60: 'Accuracy < 80.0% hoặc mắc lỗi Critical (box bay, box chìm diện rộng, mất track ID), chưa nắm vững guideline.'
+    },
+    {
+      role: 'Annotator',
+      criterion: 'Hiệu quả sửa lỗi (15%)',
+      subCriterion: 'Tỉ lệ Rework & Khả năng tự khắc phục',
+      detailNote: 'Tỉ lệ bị trả về (rework %), số lần sửa lại, khả năng tự khắc phục mà không cần chỉ đi chỉ lại',
+      l3: 'Tỉ lệ rework ≤ 2.0%, sửa 1 lần duy nhất là đạt 100%, tự rà soát và khắc phục triệt để lỗi trước khi bàn giao.',
+      l2_high: 'Tỉ lệ rework 2.1% – 5.0%, sửa lại tối đa 1 lần, tiếp thu nhanh và chính xác phản hồi của QC.',
+      l2_low: 'Tỉ lệ rework 5.1% – 10.0%, thỉnh thoảng phải sửa lại lần thứ 2 mới đạt tiêu chuẩn.',
+      l1_mid: 'Tỉ lệ rework 10.1% – 18.0%, phải chỉ đi chỉ lại nhiều lần cùng một lỗi, sửa còn sót.',
+      below_60: 'Tỉ lệ rework > 18.0%, sửa đi sửa lại ≥ 3 lần, không tự khắc phục được lỗi nếu không có người kèm.'
+    },
+    {
+      role: 'Annotator',
+      criterion: 'Ý thức (15%)',
+      subCriterion: 'Kỷ luật, Trách nhiệm, Hợp tác',
+      detailNote: 'Đi làm đủ đúng giờ; chủ động xác định vấn đề, tự tìm lỗi; hỗ trợ thành viên, hỏi khi chưa chắc',
+      l3: 'Đi làm đủ, 100% đúng giờ; chủ động xác định ca khó, tự tìm lỗi; nhiệt tình hỗ trợ đồng đội, tích cực chia sẻ tips.',
+      l2_high: 'Đi làm đủ, đúng giờ (nghỉ có phép báo trước); tự giác kiểm tra trước khi nộp; chủ động hỏi khi chưa chắc chắn để không làm sai.',
+      l2_low: 'Đi làm cơ bản đủ (đi muộn ≤ 1 lần); hoàn thành việc được giao, biết hỏi khi gặp vướng mắc, hợp tác tốt.',
+      l1_mid: 'Đi muộn 2 lần hoặc nghỉ đột xuất không báo trước kịp; ít chủ động, thụ động chờ nhắc nhở.',
+      below_60: 'Vắng mặt không phép hoặc đi muộn nhiều lần; tự ý làm sai guideline không hỏi, thiếu tinh thần hợp tác.'
+    },
+
+    // ---------------- QC (ANNOTATOR + QC) ----------------
+    {
+      role: 'QC',
+      criterion: 'Năng suất (30%)',
+      subCriterion: 'Khối lượng kiểm tra & Tiến độ QC',
+      detailNote: 'Khối lượng kiểm tra theo chuẩn riêng cho QC; tốc độ QC không làm chậm tiến độ chung của team',
+      l3: 'Khối lượng kiểm tra ≥ 120% định mức QC; tốc độ nhanh vượt bậc, trả hàng kiểm tra sớm, giải phóng task tức thì.',
+      l2_high: 'Khối lượng kiểm tra đạt 100% – 119% định mức QC; giữ nhịp độ kiểm tra đều đặn, không làm nghẽn tiến độ chung.',
+      l2_low: 'Đạt 85% – 99% định mức QC; vừa vặn hoàn thành nhiệm vụ kiểm tra được phân bổ.',
+      l1_mid: 'Đạt 70% – 84% định mức; tốc độ kiểm tra chậm, còn để dồn ứ task kiểm tra.',
+      below_60: 'Đạt < 70% định mức; kiểm tra chậm trễ nghiêm trọng, làm chậm tiến độ toàn team.'
+    },
+    {
+      role: 'QC',
+      criterion: 'Chất lượng (40%)',
+      subCriterion: 'Độ chính xác phát hiện & Phân loại lỗi',
+      detailNote: 'Phát hiện và phân loại lỗi chuẩn xác; kết luận đúng lỗi nào cần sửa, lỗi nào chấp nhận được trong dung sai',
+      l3: 'Bắt lỗi chính xác 100%; phân loại chuẩn xác mức độ (Critical/Major/Minor); quyết định lỗi công tâm, đúng trọng tâm tiêu chuẩn.',
+      l2_high: 'Bắt lỗi chuẩn xác, phân loại rõ ràng, kết luận chuẩn lỗi nào cần sửa, lỗi nào nằm trong ngưỡng dung sai chấp nhận được.',
+      l2_low: 'Phát hiện lỗi tốt nhưng đôi khi phân loại mức độ chưa hoàn toàn nhất quán, cần Team Lead chuẩn hóa.',
+      l1_mid: 'Bắt sót một số lỗi hoặc bắt lỗi sai tiêu chuẩn (lỗi không có trong guideline vẫn bắt sửa).',
+      below_60: 'Bắt lỗi tùy tiện, hiểu sai quy chuẩn dự án, phân loại sai lệch nghiêm trọng.'
+    },
+    {
+      role: 'QC',
+      criterion: 'Hiệu quả sửa lỗi (15%)',
+      subCriterion: 'Miss rate & Hiệu quả xác nhận sau fix',
+      detailNote: 'Tỉ lệ bỏ sót lỗi (miss rate, càng thấp càng tốt) & Kiểm tra lại lỗi đã được annotator sửa đúng chưa',
+      l3: 'Miss rate ≤ 1.0% (khách hàng hoặc Lead audit không thấy sót); nghiệm thu sau fix nhanh gọn, triệt để 100%.',
+      l2_high: 'Miss rate 1.1% – 3.0%; kiểm tra lại sau fix chuẩn xác, không để lọt lại lỗi cũ đã chỉ định.',
+      l2_low: 'Miss rate 3.1% – 6.0%; đôi khi còn sót lỗi minor khi kiểm tra lại sau fix.',
+      l1_mid: 'Miss rate 6.1% – 10.0%; quy trình nghiệm thu sau fix còn sơ sài, còn để lọt lỗi sang khâu sau.',
+      below_60: 'Miss rate > 10.0%; để lọt nhiều lỗi nghiêm trọng (Critical) ra khách hàng, kiểm tra sau fix qua loa.'
+    },
+    {
+      role: 'QC',
+      criterion: 'Ý thức (15%)',
+      subCriterion: 'Khách quan, Tuân thủ quy trình, Phản hồi',
+      detailNote: 'Chấm công bằng không thiên vị; tuân thủ quy trình; góp ý rõ ràng, kịp thời cho annotator',
+      l3: 'Tuyệt đối khách quan, chấm công bằng không thiên vị; phản hồi cực kỳ chi tiết (kèm tọa độ, hình ảnh, cách fix); hướng dẫn nhiệt tình cho annotator tiến bộ.',
+      l2_high: 'Khách quan, tuân thủ đúng quy trình QC; phản hồi rõ ràng, kịp thời, thái độ xây dựng, hỗ trợ annotator.',
+      l2_low: 'Tuân thủ quy trình; phản hồi ngắn gọn nhưng đủ thông tin; thái độ hợp tác đúng mực.',
+      l1_mid: 'Phản hồi chậm trễ làm annotator phải chờ đợi; giải thích lỗi chưa rõ ràng khiến annotator khó sửa.',
+      below_60: 'Chấm cảm tính, thiên vị; phản hồi gay gắt hoặc thiếu hợp tác làm rạn nứt mối quan hệ nội bộ team.'
+    }
+  ];
+}
+
+/**
+ * Lấy Danh Sách Kỹ Năng / Năng Lực Cần Đánh Giá (Competency Framework Matrix) cho từng vai trò
+ */
+function getDefaultCompetencyMatrix() {
+  return {
+    annotator: [
+      {
+        group: 'Kỹ năng chuyên môn',
+        groupIcon: '🎯',
+        skillName: 'Độ chính xác không gian 3D (3D Bounding Box Accuracy)',
+        definition: 'Khả năng định vị, ước lượng kích thước chuẩn và bo sát điểm point cloud LiDAR, xác định góc xoay (heading/yaw) và kiểm soát cao độ (ground height).',
+        goodBehavior: 'Box ôm khít đám mây điểm (không lọt điểm ra ngoài, không để viền thừa); gán đúng ground plane, không có box bay hay box chìm dưới lòng đường.',
+        poorBehavior: 'Box quá rộng gây loãng điểm, hoặc bo quá sát làm hở point; góc hướng ngược 180 độ; đặt box cắm sâu vào mặt đường.',
+        relatedMetric: 'Chất lượng (40%) · Accuracy & Không lỗi Critical'
+      },
+      {
+        group: 'Kỹ năng chuyên môn',
+        groupIcon: '🎯',
+        skillName: 'Tracking Sequence & Gán Thuộc Tính (Tracking & Attributes)',
+        definition: 'Năng lực duy trì nhất quán ID đối tượng xuyên suốt chuỗi frame và gán chính xác các thuộc tính phân loại (Moving, Parked, Occluded, Truncated...).',
+        goodBehavior: 'Giữ ID liên tục mượt mà dù đối tượng bị che khuất tạm thời; gán đúng 100% thuộc tính theo ngữ cảnh giao thông thực tế.',
+        poorBehavior: 'Nhảy ID liên tục khi vật thể đi qua bóng râm/vật cản; nhầm lẫn giữa xe đỗ và xe dừng đèn đỏ; bỏ sót attribute quan trọng.',
+        relatedMetric: 'Chất lượng (40%) · Kiểm soát lỗi nhảy ID, sai attribute'
+      },
+      {
+        group: 'Kỹ năng làm việc',
+        groupIcon: '⚡',
+        skillName: 'Quản lý thời gian & Duy trì nhịp độ (Workload & Speed Management)',
+        definition: 'Khả năng phân bổ thời gian hợp lý cho từng task, sử dụng thành thạo phím tắt thao tác, duy trì nhịp độ gán nhãn ổn định để đạt chuẩn 1.200 đối tượng/ngày.',
+        goodBehavior: 'Thao tác phím tắt nhanh, nhịp độ làm việc đều đặn cả ngày; hoàn thành đúng tiến độ hoặc Done job sớm mà vẫn bảo đảm độ chuẩn xác.',
+        poorBehavior: 'Thao tác chậm chạp; mất tập trung; sản lượng trồi sụt thất thường giữa các ngày; hoàn thành trễ deadline.',
+        relatedMetric: 'Năng suất (30%) · Sản lượng TB/ngày & Tiến độ hoàn thành job'
+      },
+      {
+        group: 'Kỹ năng tự cải thiện',
+        groupIcon: '🛠️',
+        skillName: 'Tự kiểm soát chất lượng & Sửa lỗi dứt điểm (Self-Check & Error Resolution)',
+        definition: 'Thói quen tự rà soát trước khi bàn giao task, khả năng tiếp thu phản hồi từ QC và khắc phục dứt điểm lỗi ngay trong lần sửa đầu tiên.',
+        goodBehavior: 'Tự review 100% trước khi submit; sửa lỗi 1 lần là đạt ngay; ghi nhớ phản hồi của QC và không lặp lại cùng loại lỗi ở sequence tiếp theo.',
+        poorBehavior: 'Nộp bài cẩu thả chờ QC bắt lỗi; sửa lỗi qua loa dẫn đến bị trả về nhiều lần (rework ≥ 2 lần); lặp lại cùng một lỗi đã được chỉ.',
+        relatedMetric: 'Hiệu quả sửa lỗi (15%) · Tỉ lệ Rework & Số lần sửa lại'
+      },
+      {
+        group: 'Thái độ và hợp tác',
+        groupIcon: '🌟',
+        skillName: 'Kỷ luật, Trách nhiệm & Tinh thần đồng đội (Discipline & Teamwork)',
+        definition: 'Ý thức chấp hành thời gian biểu làm việc, tinh thần trách nhiệm với sản phẩm chung của nhóm và sự chủ động trao đổi, hỗ trợ đồng nghiệp.',
+        goodBehavior: 'Đi làm đủ, đúng giờ; khi gặp trường hợp mập mờ, ca khó thì chủ động hỏi Mentor/Lead để làm đúng; sẵn sàng chia sẻ kinh nghiệm cho đồng đội.',
+        poorBehavior: 'Đi muộn hoặc nghỉ không phép; tự ý đoán và gán nhãn ẩu khi chưa chắc chắn; thụ động, không tham gia tương tác nhóm.',
+        relatedMetric: 'Ý thức (15%) · Chuyên cần, Trách nhiệm, Tinh thần hợp tác'
+      }
+    ],
+    qc: [
+      {
+        group: 'Kỹ năng chuyên môn',
+        groupIcon: '🎯',
+        skillName: 'Thẩm định tiêu chuẩn & Phân loại lỗi (Error Detection & Classification)',
+        definition: 'Năng lực soi chiếu đa góc nhìn (point cloud + camera), phát hiện các lỗi tinh vi và phân định đúng mức độ nghiêm trọng (Critical/Major/Minor).',
+        goodBehavior: 'Phát hiện nhạy bén các vật thể thiếu (missing) ở khoảng cách xa; phân định chính xác giữa lỗi cần sửa và dung sai chấp nhận được theo guideline.',
+        poorBehavior: 'Bỏ sót lỗi cơ bản; bắt lỗi sai tiêu chuẩn không có trong guideline; phân loại nhầm giữa lỗi nhỏ và lỗi nghiêm trọng.',
+        relatedMetric: 'Chất lượng QC (40%) · Độ chính xác phát hiện & phân loại lỗi'
+      },
+      {
+        group: 'Kỹ năng làm việc',
+        groupIcon: '⚡',
+        skillName: 'Điều phối luồng kiểm tra (QC Throughput & Pipeline Flow)',
+        definition: 'Khả năng duy trì tốc độ kiểm tra nhanh, dứt khoát, giải phóng task kịp thời để không tạo điểm nghẽn (bottleneck) cho dây chuyền.',
+        goodBehavior: 'Tốc độ kiểm tra nhanh, đạt hoặc vượt 120% định mức; trả task lỗi sớm cho annotator xử lý ngay trong ca làm việc.',
+        poorBehavior: 'Ngâm task quá lâu trong hàng đợi; tốc độ QC chậm chạp khiến annotator phải chờ task để sửa hoặc thiếu việc.',
+        relatedMetric: 'Năng suất QC (30%) · Khối lượng kiểm tra & Tiến độ QC'
+      },
+      {
+        group: 'Kỹ năng tự cải thiện',
+        groupIcon: '🛠️',
+        skillName: 'Kiểm soát tỉ lệ lọt lỗi & Nghiệm thu sau fix (Miss Rate & Post-Fix Audit)',
+        definition: 'Khả năng tự rà soát kết quả kiểm định của bản thân, giữ tỉ lệ bỏ sót lỗi (miss rate) ở mức tối thiểu và nghiệm thu nghiêm túc task sau khi sửa.',
+        goodBehavior: 'Tỉ lệ lọt lỗi ra ngoài cực thấp (≤ 1%); kiểm tra lại kỹ lưỡng các điểm đã yêu cầu sửa, bảo đảm annotator đã khắc phục 100%.',
+        poorBehavior: 'Nghiệm thu sau fix qua loa; bỏ qua lỗi cũ chưa được sửa triệt để; để lọt nhiều lỗi nghiêm trọng đến tay khách hàng/Lead.',
+        relatedMetric: 'Hiệu quả sửa lỗi QC (15%) · Tỉ lệ bỏ sót lỗi (Miss rate) & Nghiệm thu sau fix'
+      },
+      {
+        group: 'Thái độ và hợp tác',
+        groupIcon: '🌟',
+        skillName: 'Khách quan, Tuân thủ & Phản hồi mang tính xây dựng (Objectivity & Constructive Feedback)',
+        definition: 'Đạo đức nghề nghiệp trong việc đánh giá công tâm, tuân thủ nghiêm ngặt quy trình và kỹ năng giao tiếp phản hồi mang tính hướng dẫn, tôn trọng đồng đội.',
+        goodBehavior: 'Chấm điểm khách quan không thiên vị; phản hồi chi tiết kèm tọa độ, hình ảnh minh họa rõ ràng; giải thích hòa nhã giúp annotator nâng cao tay nghề.',
+        poorBehavior: 'Chấm cảm tính; phản hồi cộc lốc hoặc dùng lời lẽ tiêu cực gây ức chế cho annotator; không chịu giải thích khi được thắc mắc.',
+        relatedMetric: 'Ý thức QC (15%) · Khách quan, Tuân thủ quy trình, Phản hồi'
+      }
+    ]
+  };
+}
+
+/**
+ * Lưu cài đặt cấu hình ngưỡng đánh giá tùy chỉnh của Team Lead
+ * @param {Object} thresholds Object chứa { annotator: {...}, qc: {...} }
+ */
+function saveEvaluationThresholds(thresholds) {
+  checkQaOrAdmin();
+  if (!thresholds) return { success: false, message: 'Dữ liệu ngưỡng không hợp lệ!' };
+
+  var obj = {};
+  obj['EVAL_THRESHOLDS'] = JSON.stringify(thresholds);
+  saveSettings(obj);
+
+  return {
+    success: true,
+    message: 'Đã lưu cấu hình ngưỡng đánh giá thành công!'
+  };
+}
+
+/**
+ * LẤY DỮ LIỆU ĐÁNH GIÁ NĂNG LỰC THÀNH VIÊN THEO TUẦN (MỚI: 4 TIÊU CHÍ)
+ * 1) Năng suất – 30%
+ * 2) Chất lượng – 40%
+ * 3) Hiệu quả sửa lỗi – 15%
+ * 4) Ý thức – 15%
+ * Tổng = Math.round(NS*0.30 + CL*0.40 + SL*0.15 + YT*0.15)
  * @param {string} weekFromDate (yyyy-MM-dd)
  */
 function getAttitudeEvaluation(weekFromDate) {
@@ -1262,6 +1537,17 @@ function getAttitudeEvaluation(weekFromDate) {
   var errorRows = getSheetDataAsObjects(SHEETS.ERROR_LOGS);
   var settings = getSettings();
 
+  // Tải cấu hình ngưỡng tùy chỉnh hoặc mặc định
+  var activeThresholds = getDefaultEvaluationThresholds();
+  if (settings['EVAL_THRESHOLDS']) {
+    try {
+      var customTh = JSON.parse(settings['EVAL_THRESHOLDS']);
+      if (customTh && customTh.annotator && customTh.qc) {
+        activeThresholds = customTh;
+      }
+    } catch(e) {}
+  }
+
   // Lọc dữ liệu theo tuần
   var weekAtt = attRows.filter(function(r) {
     return r.Date >= fromStr && r.Date <= toStr;
@@ -1273,7 +1559,7 @@ function getAttitudeEvaluation(weekFromDate) {
     return e.Date >= fromStr && e.Date <= toStr;
   });
 
-  // Kiểm tra cấu hình tùy chỉnh do Team Lead lưu (hỗ trợ cả key mới EVALUATION_WEEK_ và key cũ ATTITUDE_WEEK_)
+  // Kiểm tra cấu hình tùy chỉnh do Team Lead lưu
   var savedCustom = null;
   if (settings[comprehensivePeriodKey]) {
     try {
@@ -1284,30 +1570,30 @@ function getAttitudeEvaluation(weekFromDate) {
   } else if (settings[periodKey]) {
     try {
       var oldCustom = JSON.parse(settings[periodKey]);
-      if (oldCustom && (oldCustom.attitude || oldCustom.skill || oldCustom.output)) {
+      if (oldCustom) {
         savedCustom = oldCustom;
-      } else if (oldCustom) {
-        // Định dạng cũ chỉ có attitude
-        savedCustom = { attitude: oldCustom };
       }
     } catch (e) {
       savedCustom = null;
     }
   }
 
-  var attList = [];
-  var skillList = [];
-  var outputList = [];
-  var overallList = [];
+  var nsList = []; // Năng suất (30%)
+  var clList = []; // Chất lượng (40%)
+  var slList = []; // Hiệu quả sửa lỗi (15%)
+  var ytList = []; // Ý thức (15%)
+  var overallList = []; // Tổng hợp (100%)
 
-  var totalAttSum = 0;
-  var totalSkillSum = 0;
-  var totalOutputSum = 0;
+  var totalNsSum = 0;
+  var totalClSum = 0;
+  var totalSlSum = 0;
+  var totalYtSum = 0;
   var totalOverallSum = 0;
 
-  var attGoodCount = 0;
-  var skillGoodCount = 0;
-  var outputGoodCount = 0;
+  var nsGoodCount = 0;
+  var clGoodCount = 0;
+  var slGoodCount = 0;
+  var ytGoodCount = 0;
   var overallGoodCount = 0;
 
   for (var m = 0; m < members.length; m++) {
@@ -1316,14 +1602,18 @@ function getAttitudeEvaluation(weekFromDate) {
     var mLogs = weekLogs.filter(function(l) { return l.MemberID === mb.MemberID; });
     var mErrors = weekErrors.filter(function(e) { return e.MemberID === mb.MemberID; });
 
-    // 1. Thống kê Điểm danh (phục vụ Attitude)
+    var isQC = (mb.Role === 'Annotator + QC' || mb.Role === 'QC' || mb.Role === 'Team Lead');
+
+    // -------------------------------------------------------------------------
+    // 1. THỐNG KÊ ĐIỂM DANH (Phục vụ Ý Thức)
+    // -------------------------------------------------------------------------
     var presentCount = 0;
     var lateCount = 0;
     var leaveCount = 0;
     var halfLeaveCount = 0;
     var absentCount = 0;
     var demeanorFailCount = 0;
-    var notes = [];
+    var attNotes = [];
 
     for (var a = 0; a < mAtt.length; a++) {
       var st = (mAtt[a].Status || '').trim();
@@ -1336,269 +1626,425 @@ function getAttitudeEvaluation(weekFromDate) {
 
       if (dem === 'Không đạt') demeanorFailCount++;
       if (mAtt[a].Note && mAtt[a].Note.trim() !== '') {
-        notes.push(mAtt[a].Note.trim());
+        attNotes.push(mAtt[a].Note.trim());
       }
     }
-    if (lateCount > 0) {
-      notes.push('Đi muộn: ' + lateCount + ' lần');
-    }
+    if (lateCount > 0) attNotes.push('Đi muộn ' + lateCount + ' lần');
 
-    // 2. Thống kê Nhật ký sản lượng & giờ làm (phục vụ Skill)
+    // -------------------------------------------------------------------------
+    // 2. THỐNG KÊ NHẬT KÝ SẢN LƯỢNG (Phục vụ Năng Suất, Chất Lượng, Sửa Lỗi)
+    // -------------------------------------------------------------------------
+    var validWorkDays = 0;
+    var validOutputSum = 0;
     var totalOutput = 0;
     var totalTarget = 0;
     var totalHours = 0;
+    var totalRework = 0;
+    var doneDaysCount = 0;
     var accuracySum = 0;
     var accuracyCount = 0;
 
     for (var l = 0; l < mLogs.length; l++) {
       var logOut = parseFloat(mLogs[l].Output || 0);
+      var logRwk = parseFloat(mLogs[l].ReworkCount || 0);
+      var logHrs = parseFloat(mLogs[l].WorkHours || mLogs[l].Hours || 8);
       var logNote = (mLogs[l].Note || '').toLowerCase();
       var isDoneLog = mLogs[l].IsDoneJob === true || mLogs[l].IsDoneJob === 'Yes' || /done|hoàn thành/i.test(logNote);
       var logTgt = isDoneLog ? logOut : parseFloat(mLogs[l].TargetPerDay || mb.DailyTarget || 120);
 
       totalOutput += logOut;
       totalTarget += logTgt;
-      totalHours += parseFloat(mLogs[l].Hours || 8);
+      totalHours += logHrs;
+      totalRework += logRwk;
+
+      if (isDoneLog) doneDaysCount++;
+
+      // Chuẩn: Đo theo KPI từng ngày, tính trung bình các ngày có số liệu, bỏ qua ngày "Done job" (nếu out=0) và ngày nghỉ
+      if (logOut > 0) {
+        validWorkDays++;
+        validOutputSum += logOut;
+      }
+
       if (mLogs[l].Accuracy !== undefined && mLogs[l].Accuracy !== null && mLogs[l].Accuracy !== '') {
         accuracySum += parseFloat(mLogs[l].Accuracy);
         accuracyCount++;
       }
     }
-    var targetRatio = totalTarget > 0 ? (totalOutput / totalTarget * 100) : 100;
-    var productivity = totalHours > 0 ? Math.round(totalOutput / totalHours) : 0;
-    var avgAccuracy = accuracyCount > 0 ? (accuracySum / accuracyCount) : 100;
 
-    // 3. Thống kê Lỗi (phục vụ Output)
+    // Sản lượng trung bình/ngày (chỉ tính ngày có số liệu làm việc)
+    var avgDailyOutput = validWorkDays > 0 ? Math.round(validOutputSum / validWorkDays) : 0;
+    var avgAccuracy = accuracyCount > 0 ? (accuracySum / accuracyCount) : (totalOutput > 0 ? Math.max(0, (totalOutput - totalRework) / totalOutput * 100) : 100);
+    var reworkRate = totalOutput > 0 ? parseFloat((totalRework / totalOutput * 100).toFixed(1)) : 0;
+    var productivityRate = totalHours > 0 ? Math.round(totalOutput / totalHours) : 0;
+
+    // -------------------------------------------------------------------------
+    // 3. THỐNG KÊ LỖI QC
+    // -------------------------------------------------------------------------
     var errorCount = mErrors.length;
     var criticalCount = 0;
+    var errorTypesFound = [];
     for (var er = 0; er < mErrors.length; er++) {
+      var desc = (mErrors[er].Description || '').toLowerCase();
       var sev = (mErrors[er].Severity || '').toLowerCase();
       if (sev.indexOf('critical') >= 0 || sev.indexOf('nghiêm trọng') >= 0) criticalCount++;
+
+      if (desc.indexOf('bay') >= 0 && errorTypesFound.indexOf('Box bay') === -1) errorTypesFound.push('Box bay');
+      if (desc.indexOf('chìm') >= 0 && errorTypesFound.indexOf('Box chìm') === -1) errorTypesFound.push('Box chìm');
+      if (desc.indexOf('miss') >= 0 && errorTypesFound.indexOf('Missing box') === -1) errorTypesFound.push('Missing box');
+      if ((desc.indexOf('kích thước') >= 0 || desc.indexOf('hở point') >= 0) && errorTypesFound.indexOf('Sai kích thước/hở point') === -1) errorTypesFound.push('Sai kích thước/hở point');
+      if (desc.indexOf('nhảy id') >= 0 && errorTypesFound.indexOf('Nhảy ID') === -1) errorTypesFound.push('Nhảy ID');
+      if ((desc.indexOf('hướng') >= 0 || desc.indexOf('nghiêng') >= 0) && errorTypesFound.indexOf('Sai hướng/nghiêng') === -1) errorTypesFound.push('Sai hướng/nghiêng');
+      if (desc.indexOf('attribute') >= 0 && errorTypesFound.indexOf('Sai attribute') === -1) errorTypesFound.push('Sai attribute');
     }
 
     // =========================================================================
-    // A. TÍNH ĐIỂM TỰ ĐỘNG CHO ATTITUDE (20%) - THANG 1-100
+    // A. TIÊU CHÍ 1: NĂNG SUẤT (30%)
     // =========================================================================
-    var autoAttScore = 96;
-    if (mb.Role === 'Team Lead') autoAttScore = 98;
-    else if (mb.Role === 'Annotator + QC') autoAttScore = 96;
-    
-    if (absentCount > 0) autoAttScore -= (absentCount * 20);
-    if (lateCount > 0) autoAttScore -= (lateCount * 5);
-    if (demeanorFailCount > 0) autoAttScore -= (demeanorFailCount * 12);
-    if (leaveCount > 0) autoAttScore -= (leaveCount * 3);
-    if (halfLeaveCount > 0) autoAttScore -= (halfLeaveCount * 2);
-    if (presentCount >= 5 && absentCount === 0 && lateCount === 0 && demeanorFailCount === 0) autoAttScore += 2;
-    autoAttScore = Math.max(30, Math.min(100, Math.round(autoAttScore)));
+    var autoNsScore = 80;
+    var autoNsReason = '';
+    var nsTh = activeThresholds.annotator;
 
-    var attLevelObj = classifyEvaluationScore(autoAttScore);
-    var autoAttReason = '';
-    if (autoAttScore >= 90) {
-      autoAttReason = 'Chủ động tự xác định vấn đề, đề xuất giải pháp và hỗ trợ, dẫn dắt người khác; tác phong gương mẫu, đúng giờ.';
-    } else if (autoAttScore >= 80) {
-      autoAttReason = 'Chủ động cao, tự học nhanh, đề xuất cải tiến trong phạm vi công việc; chấp hành nghiêm quy trình.';
-    } else if (autoAttScore >= 70) {
-      autoAttReason = 'Chủ động nhận việc, tự tìm hiểu, thích ứng tốt với quy trình; đảm bảo ngày công.';
-    } else if (autoAttScore >= 50) {
+    if (!isQC) {
+      // Annotator: Đo theo sản lượng/ngày chuẩn 1.200 (TB các ngày có số liệu, bỏ qua Done job và nghỉ), và tiến độ job
+      if (avgDailyOutput >= nsTh.output_l3) { // >= 2.000
+        autoNsScore = Math.min(100, Math.round(92 + (avgDailyOutput - nsTh.output_l3) * 0.015));
+        autoNsReason = 'Sản lượng vượt bậc (TB ' + avgDailyOutput.toLocaleString('vi-VN') + ' đối tượng/ngày), luôn hoàn thành sớm hoặc đúng hạn deadline.';
+      } else if (avgDailyOutput >= nsTh.output_l2_high) { // >= 1.200
+        autoNsScore = Math.round(80 + ((avgDailyOutput - nsTh.output_l2_high) / (nsTh.output_l3 - nsTh.output_l2_high)) * 10);
+        autoNsReason = 'Đạt và vượt chuẩn quy định (TB ' + avgDailyOutput.toLocaleString('vi-VN') + ' đối tượng/ngày), tiến độ bàn giao ổn định.';
+      } else if (avgDailyOutput >= nsTh.output_l2_low) { // 900 - 1.199
+        autoNsScore = Math.round(70 + ((avgDailyOutput - nsTh.output_l2_low) / (nsTh.output_l2_high - nsTh.output_l2_low)) * 9);
+        autoNsReason = 'Sản lượng đạt mức cơ bản (TB ' + avgDailyOutput.toLocaleString('vi-VN') + ' đối tượng/ngày, chuẩn 1.200), cần tăng tốc độ thao tác.';
+      } else if (avgDailyOutput >= nsTh.output_l1) { // 600 - 899
+        autoNsScore = Math.round(60 + ((avgDailyOutput - nsTh.output_l1) / (nsTh.output_l2_low - nsTh.output_l1)) * 9);
+        autoNsReason = 'Sản lượng còn thấp (TB ' + avgDailyOutput.toLocaleString('vi-VN') + ' đối tượng/ngày), thao tác chậm, cần cải thiện tốc độ.';
+      } else {
+        autoNsScore = Math.max(30, Math.round((avgDailyOutput / (nsTh.output_l1 || 600)) * 58));
+        autoNsReason = 'Sản lượng chưa đạt yêu cầu tối thiểu (TB ' + avgDailyOutput.toLocaleString('vi-VN') + ' đối tượng/ngày, chuẩn 1.200).';
+      }
+
+      if (doneDaysCount > 0 && autoNsScore >= 75) {
+        autoNsReason += ' Có ' + doneDaysCount + ' ngày hoàn thành sớm (Done job).';
+      }
+    } else {
+      // QC: Khối lượng kiểm tra và tiến độ QC không làm chậm team
+      autoNsScore = mb.Role === 'Team Lead' ? 98 : 95;
+      autoNsReason = 'Khối lượng kiểm tra đạt chuẩn QC, tốc độ kiểm duyệt nhanh và bảo đảm thông suốt cho team.';
+    }
+
+    autoNsScore = Math.max(30, Math.min(100, Math.round(autoNsScore)));
+
+    var finalNsScore = autoNsScore;
+    var finalNsReason = autoNsReason;
+    var isNsCustom = false;
+    if (savedCustom && (savedCustom.productivity || savedCustom.skill)) {
+      var customNs = (savedCustom.productivity && savedCustom.productivity[mb.MemberID]) || (savedCustom.skill && savedCustom.skill[mb.MemberID]);
+      if (customNs) {
+        if (typeof customNs.score === 'number') finalNsScore = customNs.score;
+        if (customNs.reason) finalNsReason = customNs.reason;
+        isNsCustom = true;
+      }
+    }
+    var finalNsClassObj = classifyEvaluationScore(finalNsScore);
+
+    // =========================================================================
+    // B. TIÊU CHÍ 2: CHẤT LƯỢNG (40%)
+    // =========================================================================
+    var autoClScore = 80;
+    var autoClReason = '';
+
+    if (!isQC) {
+      // Annotator: Độ chính xác annotation (Accuracy %) và kiểm soát các lỗi: box bay, chìm, missing, hở point, nhảy ID, v.v.
+      if (avgAccuracy >= nsTh.acc_l3 && criticalCount === 0 && errorCount <= 1) { // >= 98%
+        autoClScore = Math.min(100, Math.round(92 + (avgAccuracy - nsTh.acc_l3) * 4));
+        autoClReason = 'Chất lượng xuất sắc (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + (errorCount === 0 ? '0 lỗi' : errorCount + ' lỗi') + '), box ôm sát mượt mà, đúng chuẩn attribute.';
+      } else if (avgAccuracy >= nsTh.acc_l2_high && criticalCount === 0) { // 95% - 97.9%
+        autoClScore = Math.round(80 + ((avgAccuracy - nsTh.acc_l2_high) / (nsTh.acc_l3 - nsTh.acc_l2_high)) * 9);
+        autoClReason = 'Chất lượng tốt (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi minor), nắm vững guideline, không có lỗi lặp hệ thống.';
+      } else if (avgAccuracy >= nsTh.acc_l2_low) { // 90% - 94.9%
+        autoClScore = Math.round(70 + ((avgAccuracy - nsTh.acc_l2_low) / (nsTh.acc_l2_high - nsTh.acc_l2_low)) * 9);
+        var errDetailStr = errorTypesFound.length > 0 ? ' (Còn gặp: ' + errorTypesFound.slice(0, 2).join(', ') + ')' : '';
+        autoClReason = 'Đạt yêu cầu cơ bản (Accuracy ' + avgAccuracy.toFixed(1) + '%' + errDetailStr + '), cần kiểm tra kỹ kích thước và attribute.';
+      } else if (avgAccuracy >= nsTh.acc_l1) { // 80% - 89.9%
+        autoClScore = Math.round(60 + ((avgAccuracy - nsTh.acc_l1) / (nsTh.acc_l2_low - nsTh.acc_l1)) * 9);
+        var errDetailStr2 = errorTypesFound.length > 0 ? ' (Lỗi: ' + errorTypesFound.join(', ') + ')' : '';
+        autoClReason = 'Chất lượng cần cải thiện (Accuracy ' + avgAccuracy.toFixed(1) + '%' + errDetailStr2 + '), còn nhiều lỗi bo box chưa chuẩn.';
+      } else {
+        autoClScore = Math.max(30, Math.round((avgAccuracy / (nsTh.acc_l1 || 80)) * 58));
+        autoClReason = 'Chưa đạt tiêu chuẩn chất lượng (Accuracy ' + avgAccuracy.toFixed(1) + '%' + (criticalCount > 0 ? ', có ' + criticalCount + ' lỗi nghiêm trọng' : '') + ').';
+      }
+
+      if (criticalCount > 0) {
+        autoClScore = Math.max(30, autoClScore - (criticalCount * 8));
+      }
+    } else {
+      // QC: Độ chính xác trong phát hiện và phân loại lỗi
+      autoClScore = mb.Role === 'Team Lead' ? 98 : 95;
+      autoClReason = 'Bắt lỗi chuẩn xác, phân loại rõ ràng Critical/Major/Minor, kết luận đúng lỗi cần sửa theo guideline.';
+    }
+
+    autoClScore = Math.max(30, Math.min(100, Math.round(autoClScore)));
+
+    var finalClScore = autoClScore;
+    var finalClReason = autoClReason;
+    var isClCustom = false;
+    if (savedCustom && (savedCustom.quality || savedCustom.output)) {
+      var customCl = (savedCustom.quality && savedCustom.quality[mb.MemberID]) || (savedCustom.output && savedCustom.output[mb.MemberID]);
+      if (customCl) {
+        if (typeof customCl.score === 'number') finalClScore = customCl.score;
+        if (customCl.reason) finalClReason = customCl.reason;
+        isClCustom = true;
+      }
+    }
+    var finalClClassObj = classifyEvaluationScore(finalClScore);
+
+    // =========================================================================
+    // C. TIÊU CHÍ 3: HIỆU QUẢ SỬA LỖI (15%)
+    // =========================================================================
+    var autoSlScore = 80;
+    var autoSlReason = '';
+
+    if (!isQC) {
+      // Annotator: Tỉ lệ rework %, số lần sửa lại, khả năng tự khắc phục lỗi mà không cần chỉ đi chỉ lại
+      if (reworkRate <= nsTh.rework_l3 && totalRework <= 1) { // <= 2%
+        autoSlScore = 96;
+        autoSlReason = 'Rework cực thấp (' + reworkRate + '%, ' + totalRework + ' lần), sửa 1 lần đạt ngay, tự khắc phục lỗi xuất sắc.';
+      } else if (reworkRate <= nsTh.rework_l2_high && totalRework <= 3) { // 2.1% - 5%
+        autoSlScore = 86;
+        autoSlReason = 'Hiệu quả sửa lỗi tốt (Rework ' + reworkRate + '%, ' + totalRework + ' lần), tiếp thu phản hồi QC nhanh, không lặp lại lỗi cũ.';
+      } else if (reworkRate <= nsTh.rework_l2_low && totalRework <= 6) { // 5.1% - 10%
+        autoSlScore = 75;
+        autoSlReason = 'Sửa lỗi đạt yêu cầu (Rework ' + reworkRate + '%, ' + totalRework + ' lần), đôi khi cần sửa lại lần thứ 2.';
+      } else if (reworkRate <= nsTh.rework_l1) { // 10.1% - 18%
+        autoSlScore = 65;
+        autoSlReason = 'Tỉ lệ rework còn cao (' + reworkRate + '%, ' + totalRework + ' lần), phải nhắc lại lỗi nhiều lần.';
+      } else {
+        autoSlScore = 50;
+        autoSlReason = 'Rework cao (' + reworkRate + '%, ' + totalRework + ' lần), sửa đi sửa lại nhiều lần, cần kèm cặp thêm.';
+      }
+    } else {
+      // QC: Miss rate và hiệu quả nghiệm thu sau khi fix
+      autoSlScore = mb.Role === 'Team Lead' ? 98 : 95;
+      autoSlReason = 'Tỉ lệ bỏ sót lỗi (miss rate) cực thấp, nghiệm thu sau fix chuẩn xác, không để lọt lỗi sang khách hàng.';
+    }
+
+    autoSlScore = Math.max(30, Math.min(100, Math.round(autoSlScore)));
+
+    var finalSlScore = autoSlScore;
+    var finalSlReason = autoSlReason;
+    var isSlCustom = false;
+    if (savedCustom && savedCustom.rework) {
+      var customSl = savedCustom.rework[mb.MemberID];
+      if (customSl) {
+        if (typeof customSl.score === 'number') finalSlScore = customSl.score;
+        if (customSl.reason) finalSlReason = customSl.reason;
+        isSlCustom = true;
+      }
+    }
+    var finalSlClassObj = classifyEvaluationScore(finalSlScore);
+
+    // =========================================================================
+    // D. TIÊU CHÍ 4: Ý THỨC (15%)
+    // =========================================================================
+    var autoYtScore = 96;
+    if (mb.Role === 'Team Lead') autoYtScore = 98;
+    else if (mb.Role === 'Annotator + QC') autoYtScore = 96;
+
+    if (absentCount > 0) autoYtScore -= (absentCount * 25);
+    if (lateCount > 0) autoYtScore -= (lateCount * 5);
+    if (demeanorFailCount > 0) autoYtScore -= (demeanorFailCount * 10);
+    if (leaveCount > 0) autoYtScore -= (leaveCount * 3);
+    if (halfLeaveCount > 0) autoYtScore -= (halfLeaveCount * 2);
+    if (presentCount >= 5 && absentCount === 0 && lateCount === 0 && demeanorFailCount === 0) autoYtScore += 4;
+    autoYtScore = Math.max(30, Math.min(100, Math.round(autoYtScore)));
+
+    var autoYtReason = '';
+    if (autoYtScore >= 90) {
+      autoYtReason = 'Kỷ luật xuất sắc (100% đúng giờ), chủ động nhận việc, tự tìm lỗi, nhiệt tình hỗ trợ đồng đội.';
+    } else if (autoYtScore >= 80) {
+      autoYtReason = 'Đi làm đủ, đúng giờ, chủ động hỏi khi chưa chắc chắn để không làm sai, hợp tác nhóm tốt.';
+    } else if (autoYtScore >= 70) {
+      autoYtReason = 'Đảm bảo ngày công cơ bản, chấp hành quy trình' + (lateCount > 0 ? ' (Đi muộn ' + lateCount + ' lần)' : '') + '.';
+    } else if (autoYtScore >= 60) {
       var rParts = [];
-      if (leaveCount > 0) rParts.push('nghỉ phép ' + leaveCount + ' buổi có báo trước');
+      if (lateCount > 0) rParts.push('muộn ' + lateCount + ' lần');
+      if (leaveCount > 0) rParts.push('nghỉ phép ' + leaveCount + ' buổi');
       if (demeanorFailCount > 0) rParts.push('nhắc nhở tác phong ' + demeanorFailCount + ' lần');
-      autoAttReason = 'Thực hiện khi được yêu cầu, đạt yêu cầu cơ bản, cần được nhắc nhở' + (rParts.length > 0 ? ' (' + rParts.join(', ') + ')' : '') + '.';
+      autoYtReason = 'Cần cải thiện ý thức kỷ luật' + (rParts.length > 0 ? ' (' + rParts.join(', ') + ')' : '') + ', cần chủ động hơn.';
     } else {
-      autoAttReason = 'Thụ động, chờ giao việc, không thích ứng với quy trình' + (absentCount > 0 ? ' (Vắng mặt không phép ' + absentCount + ' ngày)' : '') + '.';
+      autoYtReason = 'Ý thức chưa đạt' + (absentCount > 0 ? ' (Vắng mặt không phép ' + absentCount + ' ngày)' : '') + ', cần chấn chỉnh kỷ luật.';
     }
 
-    var finalAttScore = autoAttScore;
-    var finalAttReason = autoAttReason;
-    var isAttCustom = false;
-    if (savedCustom && savedCustom.attitude && savedCustom.attitude[mb.MemberID]) {
-      var ca = savedCustom.attitude[mb.MemberID];
-      if (typeof ca.score === 'number') finalAttScore = ca.score;
-      if (ca.reason) finalAttReason = ca.reason;
-      isAttCustom = true;
-    }
-    var finalAttClassObj = classifyEvaluationScore(finalAttScore);
-
-    // =========================================================================
-    // B. TÍNH ĐIỂM TỰ ĐỘNG CHO SKILL (50%) - THANG 1-100
-    // =========================================================================
-    var autoSkillScore = 80;
-    if (targetRatio >= 115) {
-      autoSkillScore = Math.min(100, Math.round(90 + (targetRatio - 115) * 0.4));
-    } else if (targetRatio >= 100) {
-      autoSkillScore = Math.round(80 + (targetRatio - 100) * 0.6);
-    } else if (targetRatio >= 85) {
-      autoSkillScore = Math.round(70 + (targetRatio - 85) * 0.6);
-    } else if (targetRatio >= 50) {
-      autoSkillScore = Math.round(50 + (targetRatio - 50) * 0.57);
-    } else {
-      autoSkillScore = Math.max(30, Math.round(targetRatio * 0.8));
-    }
-    autoSkillScore = Math.max(30, Math.min(100, Math.round(autoSkillScore)));
-
-    var autoSkillReason = '';
-    if (autoSkillScore >= 90) {
-      autoSkillReason = 'Output vượt kỳ vọng, tối ưu và đáng tin cậy, có thể mentor người khác (Hoàn thành ' + Math.round(targetRatio) + '% target, năng suất ' + productivity + ' task/h).';
-    } else if (autoSkillScore >= 80) {
-      autoSkillReason = 'Output chất lượng cao, chủ động xử lý vấn đề phát sinh, ít phụ thuộc hỗ trợ (Đạt ' + Math.round(targetRatio) + '% target, năng suất ' + productivity + ' task/h).';
-    } else if (autoSkillScore >= 70) {
-      autoSkillReason = 'Output đạt yêu cầu, ít cần sửa, biết tự khắc phục đa số lỗi (Đạt ' + Math.round(targetRatio) + '% target tuần).';
-    } else if (autoSkillScore >= 50) {
-      autoSkillReason = 'Output đạt cơ bản nhưng cần review nhiều lần (Đạt ' + Math.round(targetRatio) + '% target, cần đẩy nhanh tiến độ).';
-    } else {
-      autoSkillReason = 'Output không đạt, cần hướng dẫn chi tiết từng bước (Chỉ đạt ' + Math.round(targetRatio) + '% target tuần).';
+    if (isQC) {
+      autoYtReason += ' Chấm điểm khách quan, phản hồi kịp thời cho annotator.';
     }
 
-    var finalSkillScore = autoSkillScore;
-    var finalSkillReason = autoSkillReason;
-    var isSkillCustom = false;
-    if (savedCustom && savedCustom.skill && savedCustom.skill[mb.MemberID]) {
-      var cs = savedCustom.skill[mb.MemberID];
-      if (typeof cs.score === 'number') finalSkillScore = cs.score;
-      if (cs.reason) finalSkillReason = cs.reason;
-      isSkillCustom = true;
+    var finalYtScore = autoYtScore;
+    var finalYtReason = autoYtReason;
+    var isYtCustom = false;
+    if (savedCustom && savedCustom.attitude) {
+      var customYt = savedCustom.attitude[mb.MemberID];
+      if (customYt) {
+        if (typeof customYt.score === 'number') finalYtScore = customYt.score;
+        if (customYt.reason) finalYtReason = customYt.reason;
+        isYtCustom = true;
+      }
     }
-    var finalSkillClassObj = classifyEvaluationScore(finalSkillScore);
+    var finalYtClassObj = classifyEvaluationScore(finalYtScore);
 
     // =========================================================================
-    // C. TÍNH ĐIỂM TỰ ĐỘNG CHO OUTPUT (30%) - THANG 1-100
+    // E. ĐIỂM TỔNG HỢP (OVERALL 100%)
+    // Công thức: Tổng = NS×0.30 + CL×0.40 + SL×0.15 + YT×0.15 (làm tròn số nguyên)
     // =========================================================================
-    var autoOutputScore = 80;
-    if (avgAccuracy >= 98 && errorCount <= 1 && criticalCount === 0) {
-      autoOutputScore = Math.min(100, Math.round(92 + (avgAccuracy - 98) * 4));
-    } else if (avgAccuracy >= 95 && errorCount <= 3 && criticalCount === 0) {
-      autoOutputScore = Math.round(80 + (avgAccuracy - 95) * 3);
-    } else if (avgAccuracy >= 90 && errorCount <= 6) {
-      autoOutputScore = Math.round(70 + (avgAccuracy - 90) * 1.8);
-    } else if (avgAccuracy >= 75) {
-      autoOutputScore = Math.round(50 + (avgAccuracy - 75) * 1.25);
-    } else {
-      autoOutputScore = Math.max(30, Math.round(avgAccuracy * 0.55));
-    }
-    if (criticalCount > 0) autoOutputScore = Math.min(65, autoOutputScore - (criticalCount * 15));
-    autoOutputScore = Math.max(30, Math.min(100, Math.round(autoOutputScore)));
+    var autoOverallScore = Math.round(finalNsScore * 0.30 + finalClScore * 0.40 + finalSlScore * 0.15 + finalYtScore * 0.15);
+    var finalOverallScore = autoOverallScore;
+    var isOverallCustom = false;
+    var finalOverallReason = '';
 
-    var autoOutputReason = '';
-    if (autoOutputScore >= 90) {
-      autoOutputReason = 'Chuẩn chuyên nghiệp, có thể bàn giao dùng ngay, rất đáng tin cậy (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + (errorCount === 0 ? 'không lỗi' : errorCount + ' lỗi') + ').';
-    } else if (autoOutputScore >= 80) {
-      autoOutputReason = 'Chất lượng ổn định cao, chủ động kiểm thử, ít lỗi khi bàn giao (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi).';
-    } else if (autoOutputScore >= 70) {
-      autoOutputReason = 'Ổn định, đúng hạn, tự review trước khi bàn giao (Accuracy ' + avgAccuracy.toFixed(1) + '%, đúng tiến độ).';
-    } else if (autoOutputScore >= 50) {
-      autoOutputReason = 'Đạt cơ bản nhưng thiếu chi tiết, cần nhắc nhở về tiến độ và kiểm tra kỹ hơn (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi).';
-    } else {
-      autoOutputReason = 'Lỗi nhiều, không tự review, trễ deadline (Accuracy ' + avgAccuracy.toFixed(1) + '%' + (criticalCount > 0 ? ', có lỗi nghiêm trọng' : '') + ').';
+    if (savedCustom && savedCustom.overall && savedCustom.overall[mb.MemberID]) {
+      var customOv = savedCustom.overall[mb.MemberID];
+      if (typeof customOv.score === 'number') finalOverallScore = customOv.score;
+      if (customOv.reason) finalOverallReason = customOv.reason;
+      isOverallCustom = true;
     }
 
-    var finalOutputScore = autoOutputScore;
-    var finalOutputReason = autoOutputReason;
-    var isOutputCustom = false;
-    if (savedCustom && savedCustom.output && savedCustom.output[mb.MemberID]) {
-      var co = savedCustom.output[mb.MemberID];
-      if (typeof co.score === 'number') finalOutputScore = co.score;
-      if (co.reason) finalOutputReason = co.reason;
-      isOutputCustom = true;
+    var overallClassObj = classifyEvaluationScore(finalOverallScore);
+    if (!finalOverallReason) {
+      finalOverallReason = 'NS: ' + finalNsScore + ' (' + finalNsClassObj.level + ') · CL: ' + finalClScore + ' (' + finalClClassObj.level + ') · SL: ' + finalSlScore + ' (' + finalSlClassObj.level + ') · YT: ' + finalYtScore + ' (' + finalYtClassObj.level + ').';
     }
-    var finalOutputClassObj = classifyEvaluationScore(finalOutputScore);
-
-    // =========================================================================
-    // D. ĐIỂM TỔNG HỢP (OVERALL 100%) = ATT 20% + SKILL 50% + OUTPUT 30%
-    // =========================================================================
-    var overallScore = Math.round(finalAttScore * 0.2 + finalSkillScore * 0.5 + finalOutputScore * 0.3);
-    var overallClassObj = classifyEvaluationScore(overallScore);
-    var overallReason = 'Attitude: ' + finalAttScore + ' (' + finalAttClassObj.level + ') · Skill: ' + finalSkillScore + ' (' + finalSkillClassObj.level + ') · Output: ' + finalOutputScore + ' (' + finalOutputClassObj.level + ').';
 
     // Thống kê tổng
-    totalAttSum += finalAttScore;
-    totalSkillSum += finalSkillScore;
-    totalOutputSum += finalOutputScore;
-    totalOverallSum += overallScore;
+    totalNsSum += finalNsScore;
+    totalClSum += finalClScore;
+    totalSlSum += finalSlScore;
+    totalYtSum += finalYtScore;
+    totalOverallSum += finalOverallScore;
 
-    if (finalAttScore >= 70) attGoodCount++;
-    if (finalSkillScore >= 70) skillGoodCount++;
-    if (finalOutputScore >= 70) outputGoodCount++;
-    if (overallScore >= 70) overallGoodCount++;
+    if (finalNsScore >= 70) nsGoodCount++;
+    if (finalClScore >= 70) clGoodCount++;
+    if (finalSlScore >= 70) slGoodCount++;
+    if (finalYtScore >= 70) ytGoodCount++;
+    if (finalOverallScore >= 70) overallGoodCount++;
 
     var memberBase = {
       memberId: mb.MemberID,
       memberName: mb.FullName,
       role: mb.Role,
+      isQC: isQC,
       initials: getMemberInitials(mb.FullName)
     };
 
-    attList.push(Object.assign({}, memberBase, {
-      score: finalAttScore,
-      classification: finalAttClassObj.level,
-      bracket: finalAttClassObj.bracket,
-      badgeClass: finalAttClassObj.badgeClass,
-      fillClass: finalAttClassObj.fillClass,
-      borderClass: finalAttClassObj.borderClass,
-      color: finalAttClassObj.color,
-      reason: finalAttReason,
-      isCustom: isAttCustom,
+    // 1. Năng suất
+    nsList.push(Object.assign({}, memberBase, {
+      score: finalNsScore,
+      classification: finalNsClassObj.level,
+      subLevel: finalNsClassObj.subLevel,
+      bracket: finalNsClassObj.bracket,
+      badgeClass: finalNsClassObj.badgeClass,
+      fillClass: finalNsClassObj.fillClass,
+      borderClass: finalNsClassObj.borderClass,
+      color: finalNsClassObj.color,
+      reason: finalNsReason,
+      isCustom: isNsCustom,
+      stats: {
+        avgDailyOutput: avgDailyOutput,
+        totalOutput: totalOutput,
+        totalHours: totalHours,
+        validWorkDays: validWorkDays,
+        doneDaysCount: doneDaysCount,
+        productivityRate: productivityRate
+      }
+    }));
+
+    // 2. Chất lượng
+    clList.push(Object.assign({}, memberBase, {
+      score: finalClScore,
+      classification: finalClClassObj.level,
+      subLevel: finalClClassObj.subLevel,
+      bracket: finalClClassObj.bracket,
+      badgeClass: finalClClassObj.badgeClass,
+      fillClass: finalClClassObj.fillClass,
+      borderClass: finalClClassObj.borderClass,
+      color: finalClClassObj.color,
+      reason: finalClReason,
+      isCustom: isClCustom,
+      stats: {
+        accuracy: avgAccuracy.toFixed(1),
+        errorCount: errorCount,
+        criticalCount: criticalCount,
+        errorTypes: errorTypesFound
+      }
+    }));
+
+    // 3. Hiệu quả sửa lỗi
+    slList.push(Object.assign({}, memberBase, {
+      score: finalSlScore,
+      classification: finalSlClassObj.level,
+      subLevel: finalSlClassObj.subLevel,
+      bracket: finalSlClassObj.bracket,
+      badgeClass: finalSlClassObj.badgeClass,
+      fillClass: finalSlClassObj.fillClass,
+      borderClass: finalSlClassObj.borderClass,
+      color: finalSlClassObj.color,
+      reason: finalSlReason,
+      isCustom: isSlCustom,
+      stats: {
+        reworkRate: reworkRate,
+        totalRework: totalRework
+      }
+    }));
+
+    // 4. Ý thức
+    ytList.push(Object.assign({}, memberBase, {
+      score: finalYtScore,
+      classification: finalYtClassObj.level,
+      subLevel: finalYtClassObj.subLevel,
+      bracket: finalYtClassObj.bracket,
+      badgeClass: finalYtClassObj.badgeClass,
+      fillClass: finalYtClassObj.fillClass,
+      borderClass: finalYtClassObj.borderClass,
+      color: finalYtClassObj.color,
+      reason: finalYtReason,
+      isCustom: isYtCustom,
       stats: {
         presentCount: presentCount,
+        lateCount: lateCount,
         leaveCount: leaveCount,
         absentCount: absentCount,
         demeanorFailCount: demeanorFailCount
       }
     }));
 
-    skillList.push(Object.assign({}, memberBase, {
-      score: finalSkillScore,
-      classification: finalSkillClassObj.level,
-      bracket: finalSkillClassObj.bracket,
-      badgeClass: finalSkillClassObj.badgeClass,
-      fillClass: finalSkillClassObj.fillClass,
-      borderClass: finalSkillClassObj.borderClass,
-      color: finalSkillClassObj.color,
-      reason: finalSkillReason,
-      isCustom: isSkillCustom,
-      stats: {
-        output: totalOutput,
-        target: totalTarget,
-        targetRatio: Math.round(targetRatio),
-        productivity: productivity
-      }
-    }));
-
-    outputList.push(Object.assign({}, memberBase, {
-      score: finalOutputScore,
-      classification: finalOutputClassObj.level,
-      bracket: finalOutputClassObj.bracket,
-      badgeClass: finalOutputClassObj.badgeClass,
-      fillClass: finalOutputClassObj.fillClass,
-      borderClass: finalOutputClassObj.borderClass,
-      color: finalOutputClassObj.color,
-      reason: finalOutputReason,
-      isCustom: isOutputCustom,
-      stats: {
-        accuracy: avgAccuracy.toFixed(1),
-        errorCount: errorCount,
-        criticalCount: criticalCount
-      }
-    }));
-
+    // 5. Tổng hợp
     overallList.push(Object.assign({}, memberBase, {
-      score: overallScore,
+      score: finalOverallScore,
       classification: overallClassObj.level,
+      subLevel: overallClassObj.subLevel,
       bracket: overallClassObj.bracket,
       badgeClass: overallClassObj.badgeClass,
       fillClass: overallClassObj.fillClass,
       borderClass: overallClassObj.borderClass,
       color: overallClassObj.color,
-      reason: overallReason,
-      attScore: finalAttScore,
-      attClass: finalAttClassObj.level,
-      skillScore: finalSkillScore,
-      skillClass: finalSkillClassObj.level,
-      outputScore: finalOutputScore,
-      outputClass: finalOutputClassObj.level
+      reason: finalOverallReason,
+      isCustom: isOverallCustom,
+      nsScore: finalNsScore,
+      nsClass: finalNsClassObj.level,
+      clScore: finalClScore,
+      clClass: finalClClassObj.level,
+      slScore: finalSlScore,
+      slClass: finalSlClassObj.level,
+      ytScore: finalYtScore,
+      ytClass: finalYtClassObj.level,
+      stats: {
+        avgDailyOutput: avgDailyOutput,
+        accuracy: avgAccuracy.toFixed(1),
+        reworkRate: reworkRate,
+        presentDays: presentCount
+      }
     }));
   }
 
-  // Sắp xếp giảm dần và gán thứ hạng cho từng danh mục
+  // Sắp xếp giảm dần và gán thứ hạng
   function sortAndRank(list) {
     list.sort(function(a, b) { return b.score - a.score; });
     for (var i = 0; i < list.length; i++) {
@@ -1607,48 +2053,19 @@ function getAttitudeEvaluation(weekFromDate) {
     }
   }
 
-  sortAndRank(attList);
-  sortAndRank(skillList);
-  sortAndRank(outputList);
+  sortAndRank(nsList);
+  sortAndRank(clList);
+  sortAndRank(slList);
+  sortAndRank(ytList);
   sortAndRank(overallList);
 
   var totalCount = members.length || 1;
   var user = getCurrentUser();
 
-  // Bảng thang đánh giá tham chiếu chuẩn hóa nguyên văn từ form VinFast
-  var referenceMatrix = [
-    {
-      category: 'Attitude - Thái độ, tinh thần chủ động, khả năng thích ứng (20%)',
-      weight: '20%',
-      below50: 'Thụ động, chờ giao việc, không thích ứng với quy trình.',
-      c50_69: 'Thực hiện khi được yêu cầu, đạt câu hỏi cơ bản, cần được nhắc nhở.',
-      c70_79: 'Chủ động nhận việc, tự tìm hiểu, thích ứng tốt với quy trình.',
-      c80_89: 'Chủ động cao, tự học nhanh, đề xuất cải tiến trong phạm vi công việc.',
-      c90_100: 'Chủ động tự xác định vấn đề, đề xuất giải pháp và hỗ trợ, dẫn dắt người khác.'
-    },
-    {
-      category: 'Skill - Năng lực chuyên môn và thực hiện công việc (50%)',
-      weight: '50%',
-      below50: 'Output không đạt, cần hướng dẫn chi tiết từng bước.',
-      c50_69: 'Output đạt cơ bản nhưng cần review nhiều lần.',
-      c70_79: 'Output đạt yêu cầu, ít cần sửa, biết tự khắc phục đa số lỗi.',
-      c80_89: 'Output chất lượng cao, chủ động xử lý vấn đề phát sinh, ít phụ thuộc hỗ trợ.',
-      c90_100: 'Output vượt kỳ vọng, tối ưu và đáng tin cậy, có thể mentor người khác.'
-    },
-    {
-      category: 'Output - Chất lượng kết quả công việc và độ tin cậy (30%)',
-      weight: '30%',
-      below50: 'Lỗi nhiều, không tự review, trễ deadline.',
-      c50_69: 'Đạt cơ bản nhưng thiếu chi tiết, cần nhắc nhở về tiến độ.',
-      c70_79: 'Ổn định, đúng hạn, tự review trước khi bàn giao.',
-      c80_89: 'Chất lượng ổn định cao, chủ động kiểm thử, ít lỗi khi bàn giao.',
-      c90_100: 'Chuẩn chuyên nghiệp, có thể bàn giao dùng ngay, rất đáng tin cậy.'
-    }
-  ];
-
-  var avgAttStr = (totalAttSum / totalCount).toFixed(1).replace('.', ',');
-  var avgSkillStr = (totalSkillSum / totalCount).toFixed(1).replace('.', ',');
-  var avgOutputStr = (totalOutputSum / totalCount).toFixed(1).replace('.', ',');
+  var avgNsStr = (totalNsSum / totalCount).toFixed(1).replace('.', ',');
+  var avgClStr = (totalClSum / totalCount).toFixed(1).replace('.', ',');
+  var avgSlStr = (totalSlSum / totalCount).toFixed(1).replace('.', ',');
+  var avgYtStr = (totalYtSum / totalCount).toFixed(1).replace('.', ',');
   var avgOverallStr = (totalOverallSum / totalCount).toFixed(1).replace('.', ',');
 
   return {
@@ -1660,67 +2077,101 @@ function getAttitudeEvaluation(weekFromDate) {
     periodKey: comprehensivePeriodKey,
     legacyPeriodKey: periodKey,
     isSaved: !!savedCustom,
-    teamLead: settings.TeamLeadName || user.name || 'Nguyễn Tiến Sỹ',
-    mentor: settings.MentorName || 'Vũ Trọng Duyệt',
+    teamLead: settings.TeamLeadName || user.name || 'Team Lead',
+    mentor: settings.MentorName || 'Mentor',
     teamName: settings.TeamName || 'VINFAST · TEAM T1 3D LIDAR',
-    referenceMatrix: referenceMatrix,
 
-    // Cấu trúc 4 nhóm đánh giá chuyên sâu
+    // Cấu hình tham chiếu & Từ điển kỹ năng
+    thresholds: activeThresholds,
+    referenceRubric: getDefaultEvaluationRubric(),
+    competencyMatrix: getDefaultCompetencyMatrix(),
+
+    // 4 Tiêu chí đánh giá chuyên sâu (theo form mới)
+    productivity: {
+      key: 'productivity',
+      title: 'Năng Suất (30%) · Sản lượng chuẩn 1.200/ngày & Tiến độ job',
+      shortTitle: 'Năng Suất (30%)',
+      weightText: '30%',
+      weightNum: 0.30,
+      avgTeamScore: avgNsStr,
+      completedOnTimeRatio: nsGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Sản lượng đo theo KPI từng ngày (chuẩn 1.200/ngày, tính TB các ngày có số liệu, bỏ qua ngày "Done job" và nghỉ), tiến độ hoàn thành job đúng hoặc sớm hơn deadline.',
+      members: nsList
+    },
+    quality: {
+      key: 'quality',
+      title: 'Chất Lượng (40%) · Độ chính xác annotation/QC & Kiểm soát lỗi',
+      shortTitle: 'Chất Lượng (40%)',
+      weightText: '40%',
+      weightNum: 0.40,
+      avgTeamScore: avgClStr,
+      completedOnTimeRatio: clGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Độ chính xác annotation (Accuracy %), kiểm soát lỗi (box bay, box chìm, missing box, sai kích thước/hở point, nhảy ID, nghiêng, sai hướng, sai attribute); với QC là độ chính xác phát hiện và phân loại lỗi.',
+      members: clList
+    },
+    rework: {
+      key: 'rework',
+      title: 'Hiệu Quả Sửa Lỗi (15%) · Tỉ lệ Rework, số lần sửa & Tự khắc phục',
+      shortTitle: 'Sửa Lỗi (15%)',
+      weightText: '15%',
+      weightNum: 0.15,
+      avgTeamScore: avgSlStr,
+      completedOnTimeRatio: slGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Tỉ lệ bị trả về (rework %), số lần sửa lại, khả năng tự khắc phục lỗi mà không cần chỉ đi chỉ lại; với QC là tỉ lệ bỏ sót lỗi (miss rate) và hiệu quả nghiệm thu sau khi fix.',
+      members: slList
+    },
     attitude: {
       key: 'attitude',
-      title: 'Attitude - Thái độ, tinh thần chủ động, khả năng thích ứng',
-      shortTitle: 'Attitude (20%)',
-      weightText: '20%',
-      avgTeamScore: avgAttStr,
-      completedOnTimeRatio: attGoodCount + '/' + totalCount,
-      desc: 'Thang điểm 1–100 · L3 (90–100) · L2 (70–89: gồm 70–79 & 80–89) · L1 (50–69) · Dưới 50 (< L1). Căn cứ: Đúng giờ, nghỉ có phép và báo trước, Complete đúng deadline, chủ động hỗ trợ nhóm.',
-      members: attList
-    },
-    skill: {
-      key: 'skill',
-      title: 'Skill - Năng lực chuyên môn và thực hiện công việc',
-      shortTitle: 'Skill (50%)',
-      weightText: '50%',
-      avgTeamScore: avgSkillStr,
-      completedOnTimeRatio: skillGoodCount + '/' + totalCount,
-      desc: 'Thang điểm 1–100 · L3 (90–100) · L2 (70–89: gồm 70–79 & 80–89) · L1 (50–69) · Dưới 50 (< L1). Căn cứ: Năng lực chuyên môn, % hoàn thành Target tuần, năng suất/h và khả năng tự khắc phục lỗi.',
-      members: skillList
-    },
-    output: {
-      key: 'output',
-      title: 'Output - Chất lượng kết quả công việc và độ tin cậy',
-      shortTitle: 'Output (30%)',
-      weightText: '30%',
-      avgTeamScore: avgOutputStr,
-      completedOnTimeRatio: outputGoodCount + '/' + totalCount,
-      desc: 'Thang điểm 1–100 · L3 (90–100) · L2 (70–89: gồm 70–79 & 80–89) · L1 (50–69) · Dưới 50 (< L1). Căn cứ: Chất lượng bàn giao, độ chính xác Accuracy (%), kiểm thử tự review và bảo đảm tiến độ.',
-      members: outputList
+      title: 'Ý Thức (15%) · Kỷ luật, Trách nhiệm, Hợp tác & Khách quan',
+      shortTitle: 'Ý Thức (15%)',
+      weightText: '15%',
+      weightNum: 0.15,
+      avgTeamScore: avgYtStr,
+      completedOnTimeRatio: ytGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Kỷ luật đi làm đủ, đúng giờ (chuyên cần, không nghỉ vô phép, không đi muộn), Trách nhiệm (chủ động tìm lỗi), Hợp tác (hỗ trợ đồng đội, hỏi khi chưa chắc); với QC là tính khách quan, tuân thủ và phản hồi kịp thời.',
+      members: ytList
     },
     overall: {
       key: 'overall',
-      title: 'Tổng Hợp Đánh Giá Năng Lực Thành Viên OJT / TTS',
+      title: 'Tổng Hợp Đánh Giá Năng Lực Thành Viên (100%)',
       shortTitle: 'Tổng Hợp (100%)',
       weightText: '100%',
       avgTeamScore: avgOverallStr,
       completedOnTimeRatio: overallGoodCount + '/' + totalCount,
-      desc: 'Công thức tính: Điểm Tổng Hợp = (Attitude × 20%) + (Skill × 50%) + (Output × 30%). Xếp loại: L3 (90–100) · L2 (70–89) · L1 (50–69) · Dưới 50 (< L1).',
+      desc: 'Công thức: Tổng = Năng suất×30% + Chất lượng×40% + Sửa lỗi×15% + Ý thức×15% (làm tròn số nguyên). Xếp loại: L3 (≥ 90), L2 (70 - 89: gồm L2 cao 80-89 & L2 thấp 70-79), L1 (< 70: gồm Cần cải thiện 60-69 & Chưa đạt < 60).',
       members: overallList
     },
 
-    // Trường tương thích ngược
-    avgTeamScore: avgAttStr,
-    completedOnTimeRatio: attGoodCount + '/' + totalCount,
-    members: attList
+    // Tương thích ngược với các trường cũ
+    skill: {
+      key: 'skill',
+      title: 'Năng Suất & Kỹ Năng (30%)',
+      shortTitle: 'Năng Suất (30%)',
+      avgTeamScore: avgNsStr,
+      completedOnTimeRatio: nsGoodCount + '/' + totalCount,
+      members: nsList
+    },
+    output: {
+      key: 'output',
+      title: 'Chất Lượng Kết Quả (40%)',
+      shortTitle: 'Chất Lượng (40%)',
+      avgTeamScore: avgClStr,
+      completedOnTimeRatio: clGoodCount + '/' + totalCount,
+      members: clList
+    },
+    avgTeamScore: avgOverallStr,
+    completedOnTimeRatio: overallGoodCount + '/' + totalCount,
+    members: overallList
   };
 }
 
 /**
- * Lưu đánh giá Năng lực (Attitude, Skill, Output) tùy chỉnh của Team Lead
- * @param {string} periodKey (ví dụ 'EVALUATION_WEEK_2026-10-19' hoặc 'ATTITUDE_WEEK_2026-10-19')
- * @param {Object} evalPayload Object chứa { attitude: {...}, skill: {...}, output: {...} } hoặc dạng cũ
+ * Lưu đánh giá Năng lực (4 Tiêu chí: productivity, quality, rework, attitude, overall)
+ * @param {string} periodKey (ví dụ 'EVALUATION_WEEK_2026-10-19')
+ * @param {Object} evalPayload Object chứa { productivity: {...}, quality: {...}, rework: {...}, attitude: {...}, overall: {...} }
  */
 function saveAttitudeEvaluation(periodKey, evalPayload) {
-  checkQaOrAdmin(); // Team Lead hoặc QC đều có quyền lưu
+  checkQaOrAdmin();
   if (!periodKey) return { success: false, message: 'Thiếu mã tuần để lưu!' };
 
   var val = JSON.stringify(evalPayload || {});
@@ -1740,7 +2191,7 @@ function saveAttitudeEvaluation(periodKey, evalPayload) {
 
   return {
     success: true,
-    message: 'Đã lưu đánh giá Năng Lực (Attitude - Skill - Output) thành công!'
+    message: 'Đã lưu đánh giá Năng Lực 4 tiêu chí (NS 30% · CL 40% · SL 15% · YT 15%) thành công!'
   };
 }
 
@@ -1766,4 +2217,335 @@ function resetAttitudeEvaluation(periodKey) {
     success: true,
     message: 'Đã khôi phục đánh giá tự động từ Điểm Danh & KPI & Lỗi!'
   };
+}
+
+// ============================================================================
+// 12. BÁO CÁO ĐÁNH GIÁ TTS THEO 3 ĐẦU ĐIỂM (ATTITUDE 20% · SKILL 50% · OUTPUT 30%)
+// Chuẩn theo bảng THANG ĐÁNH GIÁ THAM CHIẾU VinFast (thang 1-100)
+// ============================================================================
+
+/**
+ * Phân loại điểm số TTS theo 5 mức chuẩn trên bảng VinFast (1-100)
+ * - 90 - 100: L3
+ * - 80 - 89: L2
+ * - 70 - 79: L2
+ * - 50 - 69: L1
+ * - Dưới 50: < L1
+ */
+function classifyTtsScore(score) {
+  var s = Math.round(Number(score) || 0);
+  if (s >= 90) {
+    return { level: 'L3', bracket: '90 - 100', badgeClass: 'badge-l3', fillClass: 'fill-l3', borderClass: 'card-border-l3', color: '#10b981' };
+  } else if (s >= 80) {
+    return { level: 'L2', bracket: '80 - 89', badgeClass: 'badge-l2', fillClass: 'fill-l2', borderClass: 'card-border-l2', color: '#2563eb' };
+  } else if (s >= 70) {
+    return { level: 'L2', bracket: '70 - 79', badgeClass: 'badge-l2-low', fillClass: 'fill-l2-low', borderClass: 'card-border-l2-low', color: '#0284c7' };
+  } else if (s >= 50) {
+    return { level: 'L1', bracket: '50 - 69', badgeClass: 'badge-l1', fillClass: 'fill-l1', borderClass: 'card-border-l1', color: '#ea580c' };
+  } else {
+    return { level: '< L1', bracket: 'Dưới 50', badgeClass: 'badge-below', fillClass: 'fill-below', borderClass: 'card-border-below', color: '#dc2626' };
+  }
+}
+
+/**
+ * Lấy dữ liệu Báo cáo Đánh giá TTS theo 3 đầu điểm:
+ * - Attitude (20%): Thái độ, tinh thần chủ động, khả năng thích ứng
+ * - Skill (50%): Năng lực chuyên môn và thực hiện công việc
+ * - Output (30%): Chất lượng kết quả công việc và độ tin cậy
+ * Lưu riêng theo key TTS_EVAL_WEEK_<fromStr> để không ảnh hưởng tab 4 tiêu chí.
+ */
+function getTtsEvaluationReport(weekFromDate) {
+  var weekRange = weekFromDate ? getWeekRangeFromDate(parseDateIso(weekFromDate)) : getCurrentWeekRange();
+  var fromStr = weekRange.fromStr;
+  var toStr = weekRange.toStr;
+  var periodKey = 'TTS_EVAL_WEEK_' + fromStr;
+
+  var members = getMembers(true);
+  var attRows = getSheetDataAsObjects(SHEETS.ATTENDANCE);
+  var dailyLogs = getSheetDataAsObjects(SHEETS.DAILY_LOGS);
+  var errorRows = getSheetDataAsObjects(SHEETS.ERROR_LOGS);
+  var settings = getSettings();
+
+  var weekAtt = attRows.filter(function(r) { return r.Date >= fromStr && r.Date <= toStr; });
+  var weekLogs = dailyLogs.filter(function(l) { return l.Date >= fromStr && l.Date <= toStr; });
+  var weekErrors = errorRows.filter(function(e) { return e.Date >= fromStr && e.Date <= toStr; });
+
+  var savedCustom = null;
+  if (settings[periodKey]) {
+    try {
+      savedCustom = JSON.parse(settings[periodKey]);
+    } catch (e) {
+      savedCustom = null;
+    }
+  }
+
+  var attList = [];
+  var skillList = [];
+  var outputList = [];
+  var overallList = [];
+
+  var totalAttSum = 0, totalSkillSum = 0, totalOutputSum = 0, totalOverallSum = 0;
+  var attGoodCount = 0, skillGoodCount = 0, outputGoodCount = 0, overallGoodCount = 0;
+
+  for (var m = 0; m < members.length; m++) {
+    var mb = members[m];
+    var mAtt = weekAtt.filter(function(r) { return r.MemberID === mb.MemberID; });
+    var mLogs = weekLogs.filter(function(l) { return l.MemberID === mb.MemberID; });
+    var mErrors = weekErrors.filter(function(e) { return e.MemberID === mb.MemberID; });
+
+    // 1. Chuyên cần & tác phong -> Attitude (20%)
+    var presentCount = 0, lateCount = 0, leaveCount = 0, halfLeaveCount = 0, absentCount = 0, demeanorFailCount = 0;
+    for (var a = 0; a < mAtt.length; a++) {
+      var st = (mAtt[a].Status || '').trim();
+      var dem = (mAtt[a].Demeanor || '').trim();
+      if (st === 'Có mặt') presentCount++;
+      else if (st === 'Đi muộn') lateCount++;
+      else if (st === 'Nghỉ phép') leaveCount++;
+      else if (st === 'Nghỉ nửa ngày') halfLeaveCount++;
+      else if (st === 'Nghỉ không phép' || st === 'Vắng mặt') absentCount++;
+      if (dem === 'Không đạt') demeanorFailCount++;
+    }
+
+    // 2. Nhật ký sản lượng (bỏ qua phạt target cho ngày Done job) -> Skill (50%)
+    var totalOutput = 0, totalTarget = 0, totalHours = 0, accuracySum = 0, accuracyCount = 0;
+    for (var l = 0; l < mLogs.length; l++) {
+      var logOut = parseFloat(mLogs[l].Output || 0);
+      var logNote = (mLogs[l].Note || '').toLowerCase();
+      var isDoneLog = mLogs[l].IsDoneJob === true || mLogs[l].IsDoneJob === 'Yes' || /done|hoàn thành/i.test(logNote);
+      var logTgt = isDoneLog ? logOut : parseFloat(mLogs[l].TargetPerDay || mb.DailyTarget || 120);
+
+      totalOutput += logOut;
+      totalTarget += logTgt;
+      totalHours += parseFloat(mLogs[l].WorkHours || mLogs[l].Hours || 8);
+      if (mLogs[l].Accuracy !== undefined && mLogs[l].Accuracy !== null && mLogs[l].Accuracy !== '') {
+        accuracySum += parseFloat(mLogs[l].Accuracy);
+        accuracyCount++;
+      }
+    }
+    var targetRatio = totalTarget > 0 ? (totalOutput / totalTarget * 100) : 100;
+    var productivity = totalHours > 0 ? Math.round(totalOutput / totalHours) : 0;
+    var avgAccuracy = accuracyCount > 0 ? (accuracySum / accuracyCount) : 100;
+
+    // 3. Nhật ký lỗi -> Output (30%)
+    var errorCount = mErrors.length;
+    var criticalCount = 0;
+    for (var er = 0; er < mErrors.length; er++) {
+      var sev = (mErrors[er].Severity || '').toLowerCase();
+      if (sev.indexOf('critical') >= 0 || sev.indexOf('nghiêm trọng') >= 0) criticalCount++;
+    }
+
+    // --- A. Attitude (20%) ---
+    var autoAttScore = 92;
+    if (mb.Role === 'Team Lead') autoAttScore = 96;
+    else if (mb.Role === 'Annotator + QC') autoAttScore = 94;
+    if (absentCount > 0) autoAttScore -= (absentCount * 20);
+    if (lateCount > 0) autoAttScore -= (lateCount * 5);
+    if (demeanorFailCount > 0) autoAttScore -= (demeanorFailCount * 12);
+    if (leaveCount > 0) autoAttScore -= (leaveCount * 3);
+    if (halfLeaveCount > 0) autoAttScore -= (halfLeaveCount * 2);
+    if (presentCount >= 5 && absentCount === 0 && lateCount === 0 && demeanorFailCount === 0) autoAttScore += 4;
+    autoAttScore = Math.max(30, Math.min(100, Math.round(autoAttScore)));
+
+    var autoAttReason = '';
+    if (autoAttScore >= 90) autoAttReason = 'Chủ động tự xác định vấn đề, đề xuất giải pháp và hỗ trợ, dẫn dắt người khác.';
+    else if (autoAttScore >= 80) autoAttReason = 'Chủ động cao, tự học nhanh, đề xuất cải tiến trong phạm vi công việc.';
+    else if (autoAttScore >= 70) autoAttReason = 'Chủ động nhận việc, tự tìm hiểu, thích ứng tốt với quy trình.';
+    else if (autoAttScore >= 50) autoAttReason = 'Thực hiện khi được yêu cầu, đặt câu hỏi cơ bản, cần được nhắc nhở' + (lateCount > 0 ? ' (đi muộn ' + lateCount + ' lần)' : '') + '.';
+    else autoAttReason = 'Thụ động, chờ giao việc, không thích ứng với quy trình' + (absentCount > 0 ? ' (vắng không phép ' + absentCount + ' ngày)' : '') + '.';
+
+    var finalAttScore = autoAttScore, finalAttReason = autoAttReason, isAttCustom = false;
+    if (savedCustom && savedCustom.attitude && savedCustom.attitude[mb.MemberID]) {
+      var ca = savedCustom.attitude[mb.MemberID];
+      if (typeof ca.score === 'number') finalAttScore = ca.score;
+      if (ca.reason) finalAttReason = ca.reason;
+      isAttCustom = true;
+    }
+    var attCls = classifyTtsScore(finalAttScore);
+
+    // --- B. Skill (50%) ---
+    var autoSkillScore = 80;
+    if (targetRatio >= 115) autoSkillScore = Math.min(100, Math.round(90 + (targetRatio - 115) * 0.4));
+    else if (targetRatio >= 100) autoSkillScore = Math.round(80 + (targetRatio - 100) * 0.6);
+    else if (targetRatio >= 85) autoSkillScore = Math.round(70 + (targetRatio - 85) * 0.6);
+    else if (targetRatio >= 65) autoSkillScore = Math.round(50 + (targetRatio - 65) * 0.95);
+    else autoSkillScore = Math.max(30, Math.round(targetRatio * 0.7));
+    autoSkillScore = Math.max(30, Math.min(100, Math.round(autoSkillScore)));
+
+    var autoSkillReason = '';
+    if (autoSkillScore >= 90) autoSkillReason = 'Output vượt kỳ vọng, tối ưu và đáng tin cậy, có thể mentor người khác (' + Math.round(targetRatio) + '% target).';
+    else if (autoSkillScore >= 80) autoSkillReason = 'Output chất lượng cao, chủ động xử lý vấn đề phát sinh, ít phụ thuộc hỗ trợ (' + Math.round(targetRatio) + '% target).';
+    else if (autoSkillScore >= 70) autoSkillReason = 'Output đạt yêu cầu, ít cần sửa, biết tự khắc phục đa số lỗi (' + Math.round(targetRatio) + '% target).';
+    else if (autoSkillScore >= 50) autoSkillReason = 'Output đạt cơ bản nhưng cần review nhiều lần (' + Math.round(targetRatio) + '% target).';
+    else autoSkillReason = 'Output không đạt, cần hướng dẫn chi tiết từng bước (' + Math.round(targetRatio) + '% target).';
+
+    var finalSkillScore = autoSkillScore, finalSkillReason = autoSkillReason, isSkillCustom = false;
+    if (savedCustom && savedCustom.skill && savedCustom.skill[mb.MemberID]) {
+      var cs = savedCustom.skill[mb.MemberID];
+      if (typeof cs.score === 'number') finalSkillScore = cs.score;
+      if (cs.reason) finalSkillReason = cs.reason;
+      isSkillCustom = true;
+    }
+    var skillCls = classifyTtsScore(finalSkillScore);
+
+    // --- C. Output (30%) ---
+    var autoOutputScore = 80;
+    if (avgAccuracy >= 98 && errorCount <= 1 && criticalCount === 0) autoOutputScore = Math.min(100, Math.round(92 + (avgAccuracy - 98) * 4));
+    else if (avgAccuracy >= 95 && errorCount <= 3 && criticalCount === 0) autoOutputScore = Math.round(80 + (avgAccuracy - 95) * 3);
+    else if (avgAccuracy >= 90 && errorCount <= 6) autoOutputScore = Math.round(70 + (avgAccuracy - 90) * 1.8);
+    else if (avgAccuracy >= 75) autoOutputScore = Math.round(50 + (avgAccuracy - 75) * 1.25);
+    else autoOutputScore = Math.max(30, Math.round(avgAccuracy * 0.55));
+    if (criticalCount > 0) autoOutputScore = Math.min(65, autoOutputScore - (criticalCount * 15));
+    autoOutputScore = Math.max(30, Math.min(100, Math.round(autoOutputScore)));
+
+    var autoOutputReason = '';
+    if (autoOutputScore >= 90) autoOutputReason = 'Chuẩn chuyên nghiệp, có thể bàn giao dùng ngay, rất đáng tin cậy (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi).';
+    else if (autoOutputScore >= 80) autoOutputReason = 'Chất lượng ổn định cao, chủ động kiểm thử, ít lỗi khi bàn giao (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi).';
+    else if (autoOutputScore >= 70) autoOutputReason = 'Ổn định, đúng hạn, tự review trước khi bàn giao (Accuracy ' + avgAccuracy.toFixed(1) + '%).';
+    else if (autoOutputScore >= 50) autoOutputReason = 'Đạt cơ bản nhưng thiếu chi tiết, cần nhắc nhở về tiến độ (Accuracy ' + avgAccuracy.toFixed(1) + '%, ' + errorCount + ' lỗi).';
+    else autoOutputReason = 'Lỗi nhiều, không tự review, trễ deadline (Accuracy ' + avgAccuracy.toFixed(1) + '%' + (criticalCount > 0 ? ', có lỗi nghiêm trọng' : '') + ').';
+
+    var finalOutputScore = autoOutputScore, finalOutputReason = autoOutputReason, isOutputCustom = false;
+    if (savedCustom && savedCustom.output && savedCustom.output[mb.MemberID]) {
+      var co = savedCustom.output[mb.MemberID];
+      if (typeof co.score === 'number') finalOutputScore = co.score;
+      if (co.reason) finalOutputReason = co.reason;
+      isOutputCustom = true;
+    }
+    var outputCls = classifyTtsScore(finalOutputScore);
+
+    // --- D. Overall (100%) = Attitude*20% + Skill*50% + Output*30% ---
+    var overallScore = Math.round(finalAttScore * 0.20 + finalSkillScore * 0.50 + finalOutputScore * 0.30);
+    var ovReason = 'Attitude: ' + finalAttScore + ' (' + attCls.level + ') · Skill: ' + finalSkillScore + ' (' + skillCls.level + ') · Output: ' + finalOutputScore + ' (' + outputCls.level + ').';
+    var ovCustom = false;
+    if (savedCustom && savedCustom.overall && savedCustom.overall[mb.MemberID]) {
+      var cov = savedCustom.overall[mb.MemberID];
+      if (cov.reason) ovReason = cov.reason;
+      ovCustom = true;
+    }
+    var ovCls = classifyTtsScore(overallScore);
+
+    totalAttSum += finalAttScore;
+    totalSkillSum += finalSkillScore;
+    totalOutputSum += finalOutputScore;
+    totalOverallSum += overallScore;
+    if (finalAttScore >= 70) attGoodCount++;
+    if (finalSkillScore >= 70) skillGoodCount++;
+    if (finalOutputScore >= 70) outputGoodCount++;
+    if (overallScore >= 70) overallGoodCount++;
+
+    var base = { memberId: mb.MemberID, memberName: mb.FullName, role: mb.Role, initials: getMemberInitials(mb.FullName) };
+
+    attList.push(Object.assign({}, base, {
+      score: finalAttScore, classification: attCls.level, bracket: attCls.bracket,
+      badgeClass: attCls.badgeClass, fillClass: attCls.fillClass, borderClass: attCls.borderClass, color: attCls.color,
+      reason: finalAttReason, isCustom: isAttCustom,
+      stats: { presentCount: presentCount, lateCount: lateCount, leaveCount: leaveCount, absentCount: absentCount, demeanorFailCount: demeanorFailCount }
+    }));
+
+    skillList.push(Object.assign({}, base, {
+      score: finalSkillScore, classification: skillCls.level, bracket: skillCls.bracket,
+      badgeClass: skillCls.badgeClass, fillClass: skillCls.fillClass, borderClass: skillCls.borderClass, color: skillCls.color,
+      reason: finalSkillReason, isCustom: isSkillCustom,
+      stats: { output: totalOutput, target: totalTarget, targetRatio: Math.round(targetRatio), productivity: productivity }
+    }));
+
+    outputList.push(Object.assign({}, base, {
+      score: finalOutputScore, classification: outputCls.level, bracket: outputCls.bracket,
+      badgeClass: outputCls.badgeClass, fillClass: outputCls.fillClass, borderClass: outputCls.borderClass, color: outputCls.color,
+      reason: finalOutputReason, isCustom: isOutputCustom,
+      stats: { accuracy: avgAccuracy.toFixed(1), errorCount: errorCount, criticalCount: criticalCount }
+    }));
+
+    overallList.push(Object.assign({}, base, {
+      score: overallScore, classification: ovCls.level, bracket: ovCls.bracket,
+      badgeClass: ovCls.badgeClass, fillClass: ovCls.fillClass, borderClass: ovCls.borderClass, color: ovCls.color,
+      reason: ovReason, isCustom: ovCustom,
+      attScore: finalAttScore, attClass: attCls.level,
+      skillScore: finalSkillScore, skillClass: skillCls.level,
+      outputScore: finalOutputScore, outputClass: outputCls.level
+    }));
+  }
+
+  function rankList(list) {
+    list.sort(function(a, b) { return b.score - a.score; });
+    for (var i = 0; i < list.length; i++) {
+      list[i].rank = i + 1;
+      list[i].rankStr = (i + 1 < 10 ? '0' : '') + (i + 1);
+    }
+  }
+  rankList(attList);
+  rankList(skillList);
+  rankList(outputList);
+  rankList(overallList);
+
+  var totalCount = members.length || 1;
+  var user = getCurrentUser();
+
+  return {
+    success: true,
+    weekFrom: fromStr,
+    weekTo: toStr,
+    displayRange: formatDateVietnamese(fromStr) + ' - ' + formatDateVietnamese(toStr),
+    periodKey: periodKey,
+    isSaved: !!savedCustom,
+    teamLead: settings.TeamLeadName || user.name || 'Team Lead',
+    mentor: settings.MentorName || 'Mentor',
+    teamName: settings.TeamName || 'VINFAST · TEAM T1 3D LIDAR',
+    attitude: {
+      key: 'attitude',
+      title: 'Attitude - Thái độ, tinh thần chủ động, khả năng thích ứng (20%)',
+      avgTeamScore: (totalAttSum / totalCount).toFixed(1).replace('.', ','),
+      goodRatio: attGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Thái độ làm việc, tinh thần chủ động, khả năng thích ứng với quy trình và chuyên cần.',
+      members: attList
+    },
+    skill: {
+      key: 'skill',
+      title: 'Skill - Năng lực chuyên môn và thực hiện công việc (50%)',
+      avgTeamScore: (totalSkillSum / totalCount).toFixed(1).replace('.', ','),
+      goodRatio: skillGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Năng lực chuyên môn, % hoàn thành Target tuần và khả năng tự xử lý vấn đề phát sinh.',
+      members: skillList
+    },
+    output: {
+      key: 'output',
+      title: 'Output - Chất lượng kết quả công việc và độ tin cậy (30%)',
+      avgTeamScore: (totalOutputSum / totalCount).toFixed(1).replace('.', ','),
+      goodRatio: outputGoodCount + '/' + totalCount,
+      desc: 'Căn cứ: Chất lượng bàn giao, độ chính xác Accuracy (%), tự review và đúng hạn deadline.',
+      members: outputList
+    },
+    overall: {
+      key: 'overall',
+      title: 'Tổng Hợp Báo Cáo Đánh Giá TTS (Attitude 20% · Skill 50% · Output 30%)',
+      avgTeamScore: (totalOverallSum / totalCount).toFixed(1).replace('.', ','),
+      goodRatio: overallGoodCount + '/' + totalCount,
+      desc: 'Công thức: Điểm Tổng = (Attitude × 20%) + (Skill × 50%) + (Output × 30%).',
+      members: overallList
+    }
+  };
+}
+
+/**
+ * Lưu đánh giá TTS 3 đầu điểm (tách riêng key TTS_EVAL_WEEK_)
+ */
+function saveTtsEvaluationReport(periodKey, evalPayload) {
+  checkQaOrAdmin();
+  if (!periodKey) return { success: false, message: 'Thiếu mã tuần để lưu!' };
+  var obj = {};
+  obj[periodKey] = JSON.stringify(evalPayload || {});
+  saveSettings(obj);
+  return { success: true, message: 'Đã lưu báo cáo đánh giá TTS (Attitude · Skill · Output) thành công!' };
+}
+
+/**
+ * Khôi phục đánh giá TTS 3 đầu điểm về tính tự động
+ */
+function resetTtsEvaluationReport(periodKey) {
+  checkQaOrAdmin();
+  if (!periodKey) return { success: false, message: 'Thiếu mã tuần để khôi phục!' };
+  var obj = {};
+  obj[periodKey] = '';
+  saveSettings(obj);
+  return { success: true, message: 'Đã khôi phục báo cáo đánh giá TTS tự động!' };
 }

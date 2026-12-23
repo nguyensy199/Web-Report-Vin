@@ -122,9 +122,9 @@ function getCurrentWeekRange() {
 function getCurrentUser() {
   var email = Session.getActiveUser().getEmail() || '';
   
-  // Nếu chưa đăng nhập hoặc đang test, cấp quyền Team Lead (Nguyễn Minh Tú)
+  // Nếu chưa đăng nhập hoặc đang test, cấp quyền Team Lead mặc định
   if (!email) {
-    return { id: 'MB001', name: 'Nguyễn Minh Tú', email: 'tunm2@company.com', role: 'Team Lead' };
+    return { id: 'ADMIN', name: 'Team Lead', email: '', role: 'Team Lead' };
   }
 
   try {
@@ -156,7 +156,7 @@ function getCurrentUser() {
   }
 
   // Mặc định người deploy web app chính là Team Lead
-  return { id: 'MB009', name: email.split('@')[0] || 'Nguyễn Tiến Sỹ', email: email, role: 'Team Lead' };
+  return { id: 'ADMIN', name: email.split('@')[0] || 'Team Lead', email: email, role: 'Team Lead' };
 }
 
 function isTeamLead() {
@@ -194,7 +194,7 @@ function checkQaOrAdmin() {
 // ============================================================================
 
 function getInitialData() {
-  var user = { id: 'MB009', name: 'Nguyễn Tiến Sỹ', email: '', role: 'Team Lead' };
+  var user = { id: 'ADMIN', name: 'Team Lead', email: '', role: 'Team Lead' };
   var members = [];
   var projects = [];
   var errorCategories = [];
@@ -208,19 +208,8 @@ function getInitialData() {
   try { settings = getSettings(); } catch (e) { Logger.log('Lỗi getSettings: ' + e); }
   try { weekRange = getCurrentWeekRange(); } catch (e) { Logger.log('Lỗi getCurrentWeekRange: ' + e); }
 
-  if (!members || members.length === 0) {
-    members = [
-      { MemberID: 'MB009', FullName: 'Nguyễn Tiến Sỹ', Role: 'Team Lead', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB001', FullName: 'Nguyễn Minh Tú', Role: 'Annotator + QC', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB010', FullName: 'Nguyễn Văn Tuyển', Role: 'Annotator + QC', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB002', FullName: 'Dư Văn Sang', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB003', FullName: 'Ngô Văn Cao', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB004', FullName: 'Nguyễn Công Bình', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB005', FullName: 'Nguyễn Hữu Dũng', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB006', FullName: 'Phạm Văn Thân', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB007', FullName: 'Bạch Khánh An', Role: 'Annotator', DailyTarget: 20, Status: 'Active' },
-      { MemberID: 'MB008', FullName: 'Trần Minh Hiếu', Role: 'Annotator', DailyTarget: 20, Status: 'Active' }
-    ];
+  if (!members) {
+    members = [];
   }
 
   return {

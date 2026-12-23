@@ -65,6 +65,10 @@
         </a>
 
         <div class="nav-section-label">BÁO CÁO & PHÂN TÍCH</div>
+        <a class="nav-item" id="nav-tts-eval" onclick="switchTab('tts-eval')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          Đánh Giá TTS (3 Điểm)
+        </a>
         <a class="nav-item" id="nav-reports" onclick="switchTab('reports')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
           Báo Cáo Tuần / Ngày
@@ -336,7 +340,7 @@
               <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
                 <div>
                   <label class="filter-label" id="labelInputTarget">Định mức Target ngày</label>
-                  <input type="number" class="form-input" id="inputTarget" style="width:100%;margin-top:6px;" value="120">
+                  <input type="number" class="form-input" id="inputTarget" style="width:100%;margin-top:6px;" value="2000">
                 </div>
                 <div>
                   <label class="filter-label" id="labelInputOutput">Sản lượng hoàn thành *</label>
@@ -834,7 +838,7 @@
         </div>
 
         <!-- ================================================================ -->
-        <!-- TAB 6B: ĐÁNH GIÁ NĂNG LỰC TTS / OJT (ATTITUDE · SKILL · OUTPUT)   -->
+        <!-- TAB 6B: ĐÁNH GIÁ NĂNG LỰC TTS / OJT (4 TIÊU CHÍ: NS 30%, CL 40%, SL 15%, YT 15%) -->
         <!-- ================================================================ -->
         <div class="tab-view" id="view-attitude" style="display:none;">
           
@@ -846,13 +850,28 @@
                 <!-- Tự động nạp danh sách tuần giống như Dashboard & Điểm danh -->
               </select>
             </div>
+
+            <!-- Bộ lọc vai trò -->
+            <div style="display:flex; align-items:center; gap:6px; margin-left: 10px;">
+              <span class="filter-label" style="margin:0;">Lọc vai trò:</span>
+              <button type="button" class="eval-role-btn active" id="btnRoleAll" onclick="setEvalRoleFilter('ALL')">Tất cả</button>
+              <button type="button" class="eval-role-btn" id="btnRoleAnnotator" onclick="setEvalRoleFilter('ANNOTATOR')">Annotator</button>
+              <button type="button" class="eval-role-btn" id="btnRoleQC" onclick="setEvalRoleFilter('QC')">QC</button>
+            </div>
+
             <button class="btn btn-primary btn-sm" onclick="loadAttitudeEvaluationData()">
               🔍 Tải Dữ Liệu
             </button>
 
             <div style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" onclick="toggleReferenceMatrix()" title="Bật / Tắt hiển thị Bảng Thang Điểm Tham Chiếu Chuẩn VinFast">
+              <button class="btn btn-outline btn-sm" onclick="openRubricModal()" title="Xem Bảng Thang Điểm Tham Chiếu Rubric 5 Mức Chuẩn">
                 📖 Thang Điểm Tham Chiếu
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="openCompetencyModal()" title="Xem Danh Sách Kỹ Năng / Năng Lực Cần Đánh Giá (4 Nhóm)">
+                🎯 Từ Điển Năng Lực
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="openThresholdModal()" title="Điều chỉnh ngưỡng số liệu định lượng (Sản lượng, Accuracy, Rework...)">
+                ⚙️ Cài Đặt Ngưỡng
               </button>
               <button class="btn btn-warning btn-sm" id="btnSaveAttitude" onclick="saveAttitudeEvaluationClient()" title="Lưu lại điểm số và nhận xét tùy chỉnh của Team Lead">
                 💾 Lưu Đánh Giá (Team Lead)
@@ -866,104 +885,54 @@
             </div>
           </div>
 
-          <!-- Bộ tab chuyển đổi 4 Nhóm Năng Lực theo form VinFast -->
+          <!-- Bộ tab chuyển đổi 5 Danh Mục Đánh Giá (4 Tiêu Chí + Tổng Hợp) -->
           <div class="eval-tabs-bar">
-            <button class="eval-tab-btn active" id="tabBtnAttitude" onclick="switchEvalCategory('attitude')">
-              <span class="eval-tab-icon">🌟</span>
-              <div class="eval-tab-info">
-                <span class="eval-tab-title">Attitude (20%)</span>
-                <span class="eval-tab-sub">Thái độ · Chủ động · Thích ứng</span>
-              </div>
-            </button>
-            <button class="eval-tab-btn" id="tabBtnSkill" onclick="switchEvalCategory('skill')">
+            <button class="eval-tab-btn" id="tabBtnProductivity" onclick="switchEvalCategory('productivity')">
               <span class="eval-tab-icon">⚡</span>
               <div class="eval-tab-info">
-                <span class="eval-tab-title">Skill (50%)</span>
-                <span class="eval-tab-sub">Năng lực chuyên môn · Thực hiện</span>
+                <span class="eval-tab-title">1. Năng Suất (30%)</span>
+                <span class="eval-tab-sub">Sản lượng chuẩn 1.200 · Tiến độ job</span>
               </div>
             </button>
-            <button class="eval-tab-btn" id="tabBtnOutput" onclick="switchEvalCategory('output')">
-              <span class="eval-tab-icon">📦</span>
+            <button class="eval-tab-btn" id="tabBtnQuality" onclick="switchEvalCategory('quality')">
+              <span class="eval-tab-icon">💎</span>
               <div class="eval-tab-info">
-                <span class="eval-tab-title">Output (30%)</span>
-                <span class="eval-tab-sub">Chất lượng · Độ tin cậy</span>
+                <span class="eval-tab-title">2. Chất Lượng (40%)</span>
+                <span class="eval-tab-sub">Accuracy · Kiểm soát lỗi Box/Attribute</span>
               </div>
             </button>
-            <button class="eval-tab-btn" id="tabBtnOverall" onclick="switchEvalCategory('overall')">
+            <button class="eval-tab-btn" id="tabBtnRework" onclick="switchEvalCategory('rework')">
+              <span class="eval-tab-icon">🛠️</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">3. Hiệu Quả Sửa Lỗi (15%)</span>
+                <span class="eval-tab-sub">Tỉ lệ Rework · Tự khắc phục</span>
+              </div>
+            </button>
+            <button class="eval-tab-btn" id="tabBtnAttitude" onclick="switchEvalCategory('attitude')">
+              <span class="eval-tab-icon">🌟</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">4. Ý Thức (15%)</span>
+                <span class="eval-tab-sub">Kỷ luật đúng giờ · Trách nhiệm · Hợp tác</span>
+              </div>
+            </button>
+            <button class="eval-tab-btn active" id="tabBtnOverall" onclick="switchEvalCategory('overall')">
               <span class="eval-tab-icon">🏆</span>
               <div class="eval-tab-info">
                 <span class="eval-tab-title">Tổng Hợp (100%)</span>
-                <span class="eval-tab-sub">Xếp loại chung OJT / TTS</span>
+                <span class="eval-tab-sub">Điểm tổng quy về 100 · Xếp loại L1/L2/L3</span>
               </div>
             </button>
           </div>
 
-          <!-- Bảng Thang Đánh Giá Tham Chiếu (Nguyên văn mẫu VinFast) -->
-          <div class="ref-matrix-box" id="refMatrixBox" style="display:none;">
-            <div class="ref-matrix-title">
-              <span>📋 THANG ĐÁNH GIÁ THAM CHIẾU (DÙNG KHI CHẤM ĐIỂM 1 - 100)</span>
-              <button class="btn btn-secondary btn-sm" onclick="toggleReferenceMatrix()" style="padding:2px 8px;font-size:11px;">Đóng ✕</button>
-            </div>
-            <div class="table-responsive">
-              <table class="ref-matrix-table">
-                <thead>
-                  <tr>
-                    <th style="width:220px;">Nhóm năng lực</th>
-                    <th style="width:15%;">Dưới 50 (<span style="color:#f87171;">&lt; L1</span>)</th>
-                    <th style="width:16%;">50 - 69 (<span style="color:#fb923c;">L1</span>)</th>
-                    <th style="width:17%;">70 - 79 (<span style="color:#38bdf8;">L2</span>)</th>
-                    <th style="width:17%;">80 - 89 (<span style="color:#60a5fa;">L2</span>)</th>
-                    <th style="width:18%;">90 - 100 (<span style="color:#4ade80;">L3</span>)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="ref-cat-name">
-                      <strong>Attitude</strong><br>
-                      <small style="color:var(--text-muted);">Thái độ, tinh thần chủ động, khả năng thích ứng (20%)</small>
-                    </td>
-                    <td>Thụ động, chờ giao việc, không thích ứng với quy trình.</td>
-                    <td>Thực hiện khi được yêu cầu, đạt câu hỏi cơ bản, cần được nhắc nhở.</td>
-                    <td>Chủ động nhận việc, tự tìm hiểu, thích ứng tốt với quy trình.</td>
-                    <td>Chủ động cao, tự học nhanh, đề xuất cải tiến trong phạm vi công việc.</td>
-                    <td>Chủ động tự xác định vấn đề, đề xuất giải pháp và hỗ trợ, dẫn dắt người khác.</td>
-                  </tr>
-                  <tr>
-                    <td class="ref-cat-name">
-                      <strong>Skill</strong><br>
-                      <small style="color:var(--text-muted);">Năng lực chuyên môn và thực hiện công việc (50%)</small>
-                    </td>
-                    <td>Output không đạt, cần hướng dẫn chi tiết từng bước.</td>
-                    <td>Output đạt cơ bản nhưng cần review nhiều lần.</td>
-                    <td>Output đạt yêu cầu, ít cần sửa, biết tự khắc phục đa số lỗi.</td>
-                    <td>Output chất lượng cao, chủ động xử lý vấn đề phát sinh, ít phụ thuộc hỗ trợ.</td>
-                    <td>Output vượt kỳ vọng, tối ưu và đáng tin cậy, có thể mentor người khác.</td>
-                  </tr>
-                  <tr>
-                    <td class="ref-cat-name">
-                      <strong>Output</strong><br>
-                      <small style="color:var(--text-muted);">Chất lượng kết quả công việc và độ tin cậy (30%)</small>
-                    </td>
-                    <td>Lỗi nhiều, không tự review, trễ deadline.</td>
-                    <td>Đạt cơ bản nhưng thiếu chi tiết, cần nhắc nhở về tiến độ.</td>
-                    <td>Ổn định, đúng hạn, tự review trước khi bàn giao.</td>
-                    <td>Chất lượng ổn định cao, chủ động kiểm thử, ít lỗi khi bàn giao.</td>
-                    <td>Chuẩn chuyên nghiệp, có thể bàn giao dùng ngay, rất đáng tin cậy.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Banner Đánh Giá Năng Lực (Chuẩn VinFast theo ảnh mẫu) -->
+          <!-- Banner Đánh Giá Năng Lực Chuẩn -->
           <div class="attitude-banner">
             <div class="attitude-banner-header">
               <div>
                 <div class="attitude-brand-tag">
                   <span class="attitude-vin-logo">V</span>
-                  <span id="attitudeTeamHeaderTag">VINFAST · TEAM T1 3D LIDAR · TEAM LEAD NGUYỄN TIẾN SỸ</span>
+                  <span id="attitudeTeamHeaderTag">VINFAST · TEAM T1 3D LIDAR · TEAM LEAD</span>
                 </div>
-                <h1 class="attitude-main-title" id="attitudeMainTitle">Đánh giá Attitude thành viên</h1>
+                <h1 class="attitude-main-title" id="attitudeMainTitle">Đánh giá Năng lực thành viên</h1>
               </div>
 
               <div class="attitude-banner-stats">
@@ -972,14 +941,32 @@
                   <div class="attitude-stat-label" id="attitudeAvgStatLabel">TB ĐIỂM TEAM</div>
                 </div>
                 <div class="attitude-stat-box">
-                  <div class="attitude-stat-num" id="attitudeOnTimeRatioStat">--</div>
-                  <div class="attitude-stat-label" id="attitudeRatioStatLabel">ĐẠT CHUẨN L2 - L3</div>
+                  <div class="attitude-stat-num" id="attitudeL3RatioStat" style="color:#10b981;">--</div>
+                  <div class="attitude-stat-label">L3 (XUẤT SẮC ≥ 90)</div>
+                </div>
+                <div class="attitude-stat-box">
+                  <div class="attitude-stat-num" id="attitudeL2RatioStat" style="color:#38bdf8;">--</div>
+                  <div class="attitude-stat-label">L2 (ĐẠT CHUẨN 70–89)</div>
+                </div>
+                <div class="attitude-stat-box">
+                  <div class="attitude-stat-num" id="attitudeL1RatioStat" style="color:#f59e0b;">--</div>
+                  <div class="attitude-stat-label">L1 (&lt; 70)</div>
                 </div>
               </div>
             </div>
 
-            <div class="attitude-banner-desc" id="attitudeBannerDesc">
-              <strong>Thang điểm 1–100</strong> · <strong>L3 (90–100)</strong> · <strong>L2 (70–89: gồm 70–79 & 80–89)</strong> · <strong>L1 (50–69)</strong> · <strong>Dưới 50 (&lt; L1)</strong>. Căn cứ: đúng giờ, chấp hành quy trình, Complete đúng deadline, chủ động hỗ trợ nhóm (số liệu <span id="attitudeWeekDateDesc">tuần</span>). Mentor: <span id="attitudeMentorName">Vũ Trọng Duyệt</span> · Team Lead: <span id="attitudeTeamLeadName">Nguyễn Tiến Sỹ</span>.
+            <!-- Công thức tính điểm minh bạch -->
+            <div class="eval-formula-box">
+              <div class="eval-formula-text">
+                📐 <strong>Công thức tính điểm:</strong> Điểm Tổng = (Năng suất × 30%) + (Chất lượng × 40%) + (Hiệu quả sửa lỗi × 15%) + (Ý thức × 15%) · <em>Làm tròn đến số nguyên</em>
+              </div>
+              <div class="eval-formula-badge">
+                Xếp loại: L3 ≥ 90 · L2 từ 70 đến 89 · L1 &lt; 70
+              </div>
+            </div>
+
+            <div class="attitude-banner-desc" id="attitudeBannerDesc" style="margin-top: 10px;">
+              <strong>Thang điểm 1–100</strong> · <strong>L3 (90–100: Xuất sắc)</strong> · <strong>L2 (70–89: L2 cao 80–89 & L2 thấp 70–79)</strong> · <strong>L1 (&lt; 70: Cần cải thiện 60–69 & Chưa đạt &lt; 60)</strong>. Căn cứ: Sản lượng (chuẩn 1.200/ngày, bỏ qua Done job và nghỉ), Accuracy, Rework, Kỷ luật đúng giờ (số liệu <span id="attitudeWeekDateDesc">tuần</span>). Mentor: <span id="attitudeMentorName">Mentor</span> · Team Lead: <span id="attitudeTeamLeadName">Team Lead</span>.
             </div>
           </div>
 
@@ -988,53 +975,47 @@
             <div class="table-responsive">
               <table class="attitude-table">
                 <thead id="attitudeTableHead">
-                  <tr>
-                    <th style="width:50px; text-align:center;">#</th>
-                    <th style="width:230px;">THÀNH VIÊN</th>
-                    <th>TIẾN TRÌNH ĐIỂM SỐ · THANG 1–100</th>
-                    <th style="width:90px; text-align:center;">ĐIỂM</th>
-                    <th style="width:120px; text-align:center;">XẾP LOẠI</th>
-                  </tr>
+                  <!-- Được render tự động qua JS -->
                 </thead>
                 <tbody id="attitudeTableBody">
-                  <tr><td colspan="5" style="text-align:center;padding:32px;">Đang tải danh sách đánh giá...</td></tr>
+                  <tr><td colspan="8" style="text-align:center;padding:32px;">Đang tải danh sách đánh giá...</td></tr>
                 </tbody>
               </table>
             </div>
 
-            <!-- Chú thích Legend mốc chuẩn VinFast -->
+            <!-- Chú thích Legend mốc chuẩn 5 mức -->
             <div class="attitude-legend" id="attitudeLegendBox">
               <div class="attitude-legend-item">
                 <span class="attitude-legend-square" style="background:#10b981;"></span>
-                <span><strong>L3:</strong> 90–100</span>
+                <span><strong>L3 (Xuất sắc):</strong> 90–100</span>
               </div>
               <div class="attitude-legend-item">
                 <span class="attitude-legend-square" style="background:#2563eb;"></span>
-                <span><strong>L2:</strong> 80–89</span>
+                <span><strong>L2 cao (Tốt):</strong> 80–89</span>
               </div>
               <div class="attitude-legend-item">
                 <span class="attitude-legend-square" style="background:#0284c7;"></span>
-                <span><strong>L2:</strong> 70–79</span>
+                <span><strong>L2 thấp (Đạt):</strong> 70–79</span>
               </div>
               <div class="attitude-legend-item">
-                <span class="attitude-legend-square" style="background:#ea580c;"></span>
-                <span><strong>L1:</strong> 50–69</span>
+                <span class="attitude-legend-square" style="background:#f59e0b;"></span>
+                <span><strong>L1 (Cần cải thiện):</strong> 60–69</span>
               </div>
               <div class="attitude-legend-item">
-                <span class="attitude-legend-square" style="background:#dc2626;"></span>
-                <span><strong>&lt; L1:</strong> Dưới 50</span>
+                <span class="attitude-legend-square" style="background:#ef4444;"></span>
+                <span><strong>Chưa đạt (&lt; L1):</strong> Dưới 60</span>
               </div>
               <div class="attitude-legend-item" style="margin-left: 12px;">
-                <span style="color:#f97316;font-weight:900;">┆</span>
-                <span>Mốc 50 (L1)</span>
+                <span style="color:#f59e0b;font-weight:900;">┆</span>
+                <span>Mốc 60 (L1)</span>
               </div>
               <div class="attitude-legend-item">
                 <span style="color:#0284c7;font-weight:900;">┆</span>
-                <span>Mốc 70 (L2)</span>
+                <span>Mốc 70 (L2 thấp)</span>
               </div>
               <div class="attitude-legend-item">
                 <span style="color:#2563eb;font-weight:900;">┆</span>
-                <span>Mốc 80 (L2)</span>
+                <span>Mốc 80 (L2 cao)</span>
               </div>
               <div class="attitude-legend-item">
                 <span style="color:#10b981;font-weight:900;">┆</span>
@@ -1047,7 +1028,7 @@
           <div style="margin-top: 28px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
               <h2 style="font-size: 19px; font-weight: 800; color: var(--text-main); margin: 0;" id="attitudeReasonsTitle">Ghi chú · Lý do xếp loại</h2>
-              <small style="color:var(--text-muted); font-size:12px;">💡 Team Lead có thể bấm trực tiếp vào nhận xét để chỉnh sửa và bấm "Lưu Đánh Giá"</small>
+              <small style="color:var(--text-muted); font-size:12px;">💡 Team Lead có thể bấm trực tiếp vào nhận xét hoặc ô điểm để chỉnh sửa, hệ thống tự động tính điểm tổng và bấm "Lưu Đánh Giá"</small>
             </div>
 
             <div class="attitude-reasons-grid" id="attitudeReasonsGrid">
@@ -1058,9 +1039,191 @@
           <!-- Footer của trang -->
           <div class="attitude-page-footer">
             <span id="attitudeFooterLeft">Đánh giá Năng lực OJT / TTS · Team T1 3D LIDAR · Tầng 28</span>
-            <span id="attitudeFooterRight">Team lead: Nguyễn Tiến Sỹ</span>
+            <span id="attitudeFooterRight">Team lead</span>
           </div>
 
+        </div>
+
+        <!-- TAB 6C: BÁO CÁO ĐÁNH GIÁ TTS (ATTITUDE 20% · SKILL 50% · OUTPUT 30%) -->
+        <!-- ================================================================ -->
+        <div class="tab-view" id="view-tts-eval" style="display:none;">
+
+          <!-- Thanh điều khiển tuần & Thao tác -->
+          <div class="filter-bar">
+            <div class="filter-group">
+              <span class="filter-label">📅 Chọn Tuần Đánh Giá:</span>
+              <select class="form-select" id="ttsEvalWeekSelect" onchange="loadTtsEvalData()" style="min-width: 250px; font-weight: 600;"></select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="loadTtsEvalData()">🔍 Tải Dữ Liệu</button>
+
+            <div style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="toggleTtsRefMatrix()">📖 Thang Đánh Giá Tham Chiếu</button>
+              <button class="btn btn-warning btn-sm" id="btnSaveTtsEval" onclick="saveTtsEvalClient()">💾 Lưu Đánh Giá (Team Lead)</button>
+              <button class="btn btn-secondary btn-sm" id="btnResetTtsEval" onclick="resetTtsEvalClient()" style="display:none;">🔄 Khôi Phục Tự Động</button>
+              <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ In Báo Cáo</button>
+            </div>
+          </div>
+
+          <!-- Bộ tab chuyển đổi 3 đầu điểm + Tổng hợp -->
+          <div class="eval-tabs-bar">
+            <button class="eval-tab-btn" id="ttsTabBtnAttitude" onclick="switchTtsEvalCategory('attitude')">
+              <span class="eval-tab-icon">🌟</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">Attitude (20%)</span>
+                <span class="eval-tab-sub">Thái độ · Chủ động · Thích ứng</span>
+              </div>
+            </button>
+            <button class="eval-tab-btn" id="ttsTabBtnSkill" onclick="switchTtsEvalCategory('skill')">
+              <span class="eval-tab-icon">⚡</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">Skill (50%)</span>
+                <span class="eval-tab-sub">Năng lực chuyên môn · Thực hiện</span>
+              </div>
+            </button>
+            <button class="eval-tab-btn" id="ttsTabBtnOutput" onclick="switchTtsEvalCategory('output')">
+              <span class="eval-tab-icon">📦</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">Output (30%)</span>
+                <span class="eval-tab-sub">Chất lượng kết quả · Độ tin cậy</span>
+              </div>
+            </button>
+            <button class="eval-tab-btn active" id="ttsTabBtnOverall" onclick="switchTtsEvalCategory('overall')">
+              <span class="eval-tab-icon">🏆</span>
+              <div class="eval-tab-info">
+                <span class="eval-tab-title">Tổng Hợp (100%)</span>
+                <span class="eval-tab-sub">Xếp loại TTS theo thang 1–100</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Bảng THANG ĐÁNH GIÁ THAM CHIẾU (nguyên văn theo bảng VinFast) -->
+          <div class="ref-matrix-box" id="ttsRefMatrixBox" style="display:block; margin-bottom:20px;">
+            <div class="ref-matrix-title">
+              <span>📋 THANG ĐÁNH GIÁ THAM CHIẾU (dùng khi chấm điểm 1-100)</span>
+              <button class="btn btn-secondary btn-sm" onclick="toggleTtsRefMatrix()" style="padding:2px 8px;font-size:11px;">Thu gọn / Mở ✕</button>
+            </div>
+            <div class="table-responsive">
+              <table class="ref-matrix-table">
+                <thead>
+                  <tr>
+                    <th style="width:220px;">Nhóm năng lực</th>
+                    <th style="width:15%; color:#f87171;">Dưới 50</th>
+                    <th style="width:16%; color:#fb923c;">50 - 69</th>
+                    <th style="width:17%; color:#38bdf8;">70 - 79</th>
+                    <th style="width:17%; color:#60a5fa;">80 - 89</th>
+                    <th style="width:18%; color:#4ade80;">90 - 100</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="ref-cat-name">
+                      <strong>Attitude</strong> - Thái độ, tinh thần chủ động, khả năng thích ứng (20%)
+                    </td>
+                    <td>Thụ động, chờ giao việc, không thích ứng với quy trình.</td>
+                    <td>Thực hiện khi được yêu cầu, đặt câu hỏi cơ bản, cần được nhắc nhở.</td>
+                    <td>Chủ động nhận việc, tự tìm hiểu, thích ứng tốt với quy trình.</td>
+                    <td>Chủ động cao, tự học nhanh, đề xuất cải tiến trong phạm vi công việc.</td>
+                    <td>Chủ động tự xác định vấn đề, đề xuất giải pháp và hỗ trợ, dẫn dắt người khác.</td>
+                  </tr>
+                  <tr>
+                    <td class="ref-cat-name">
+                      <strong>Skill</strong> - Năng lực chuyên môn và thực hiện công việc (50%)
+                    </td>
+                    <td>Output không đạt, cần hướng dẫn chi tiết từng bước.</td>
+                    <td>Output đạt cơ bản nhưng cần review nhiều lần.</td>
+                    <td>Output đạt yêu cầu, ít cần sửa, biết tự khắc phục đa số lỗi.</td>
+                    <td>Output chất lượng cao, chủ động xử lý vấn đề phát sinh, ít phụ thuộc hỗ trợ.</td>
+                    <td>Output vượt kỳ vọng, tối ưu và đáng tin cậy, có thể mentor người khác.</td>
+                  </tr>
+                  <tr>
+                    <td class="ref-cat-name">
+                      <strong>Output</strong> - Chất lượng kết quả công việc và độ tin cậy (30%)
+                    </td>
+                    <td>Lỗi nhiều, không tự review, trễ deadline.</td>
+                    <td>Đạt cơ bản nhưng thiếu chi tiết, cần nhắc nhở về tiến độ.</td>
+                    <td>Ổn định, đúng hạn, tự review trước khi bàn giao.</td>
+                    <td>Chất lượng ổn định cao, chủ động kiểm thử, ít lỗi khi bàn giao.</td>
+                    <td>Chuẩn chuyên nghiệp, có thể bàn giao dùng ngay, rất đáng tin cậy.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Banner Báo cáo đánh giá TTS -->
+          <div class="attitude-banner">
+            <div class="attitude-banner-header">
+              <div>
+                <div class="attitude-brand-tag">
+                  <span class="attitude-vin-logo">V</span>
+                  <span id="ttsEvalHeaderTag">VINFAST · TEAM T1 3D LIDAR · BÁO CÁO ĐÁNH GIÁ TTS</span>
+                </div>
+                <h1 class="attitude-main-title" id="ttsEvalMainTitle">Báo cáo Đánh giá TTS (Attitude · Skill · Output)</h1>
+              </div>
+
+              <div class="attitude-banner-stats">
+                <div class="attitude-stat-box">
+                  <div class="attitude-stat-num" id="ttsEvalAvgStat">--</div>
+                  <div class="attitude-stat-label" id="ttsEvalAvgLabel">TB ĐIỂM TỔNG HỢP</div>
+                </div>
+                <div class="attitude-stat-box">
+                  <div class="attitude-stat-num" id="ttsEvalGoodStat">--</div>
+                  <div class="attitude-stat-label">ĐẠT CHUẨN L2 - L3 (≥ 70)</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="eval-formula-box">
+              <div class="eval-formula-text">
+                📐 <strong>Công thức tính điểm:</strong> Tổng = (Attitude × 20%) + (Skill × 50%) + (Output × 30%) · <em>Làm tròn đến số nguyên</em>
+              </div>
+              <div class="eval-formula-badge">
+                Thang 1–100: Dưới 50 (&lt; L1) · 50–69 (L1) · 70–89 (L2) · 90–100 (L3)
+              </div>
+            </div>
+
+            <div class="attitude-banner-desc" id="ttsEvalBannerDesc" style="margin-top:10px;">
+              Đang tải thông tin tuần đánh giá...
+            </div>
+          </div>
+
+          <!-- Bảng điểm xếp hạng TTS -->
+          <div class="card" style="padding: 18px 24px;">
+            <div class="table-responsive">
+              <table class="attitude-table">
+                <thead id="ttsEvalTableHead"></thead>
+                <tbody id="ttsEvalTableBody">
+                  <tr><td colspan="7" style="text-align:center;padding:32px;">Đang tải báo cáo đánh giá TTS...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="attitude-legend">
+              <div class="attitude-legend-item"><span class="attitude-legend-square" style="background:#10b981;"></span><span><strong>L3:</strong> 90–100</span></div>
+              <div class="attitude-legend-item"><span class="attitude-legend-square" style="background:#2563eb;"></span><span><strong>L2:</strong> 80–89</span></div>
+              <div class="attitude-legend-item"><span class="attitude-legend-square" style="background:#0284c7;"></span><span><strong>L2:</strong> 70–79</span></div>
+              <div class="attitude-legend-item"><span class="attitude-legend-square" style="background:#ea580c;"></span><span><strong>L1:</strong> 50–69</span></div>
+              <div class="attitude-legend-item"><span class="attitude-legend-square" style="background:#dc2626;"></span><span><strong>&lt; L1:</strong> Dưới 50</span></div>
+              <div class="attitude-legend-item" style="margin-left:12px;"><span style="color:#f97316;font-weight:900;">┆</span><span>Mốc 50</span></div>
+              <div class="attitude-legend-item"><span style="color:#0284c7;font-weight:900;">┆</span><span>Mốc 70</span></div>
+              <div class="attitude-legend-item"><span style="color:#2563eb;font-weight:900;">┆</span><span>Mốc 80</span></div>
+              <div class="attitude-legend-item"><span style="color:#10b981;font-weight:900;">┆</span><span>Mốc 90</span></div>
+            </div>
+          </div>
+
+          <!-- Ghi chú · Lý do xếp loại -->
+          <div style="margin-top: 28px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
+              <h2 style="font-size: 19px; font-weight: 800; color: var(--text-main); margin: 0;" id="ttsEvalReasonsTitle">Ghi chú · Lý do xếp loại</h2>
+              <small style="color:var(--text-muted); font-size:12px;">💡 Team Lead có thể sửa điểm trực tiếp và bấm "Lưu Đánh Giá"</small>
+            </div>
+            <div class="attitude-reasons-grid" id="ttsEvalReasonsGrid"></div>
+          </div>
+
+          <div class="attitude-page-footer">
+            <span id="ttsEvalFooterLeft">Báo cáo Đánh giá TTS (Attitude · Skill · Output) · Team T1 3D LIDAR</span>
+            <span id="ttsEvalFooterRight">Team lead</span>
+          </div>
         </div>
 
         <!-- ================================================================ -->
@@ -1076,7 +1239,7 @@
               <div class="kpi-trend">Toàn quyền hệ thống & phân quyền</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-title"><span>Annotator + QC</span><span>🔍</span></div>
+              <div class="kpi-title"><span>QC / Annotator + QC</span><span>🔍</span></div>
               <div class="kpi-value" id="roleCountQC" style="color:var(--primary);">0</div>
               <div class="kpi-trend">Ghi nhận lỗi & Kiểm tra chất lượng</div>
             </div>
@@ -1087,11 +1250,47 @@
             </div>
           </div>
 
+          <!-- Form Thêm Thành Viên Mới -->
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">
+              <div class="card-title">➕ Thêm Thành Viên Mới</div>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; padding: 16px;">
+              <div>
+                <label class="form-label" style="font-size:12px;">Họ và tên *</label>
+                <input type="text" class="form-input" id="newRoleMemberName" placeholder="Ví dụ: Nguyễn Văn A" style="width:100%;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:12px;">Email (tùy chọn)</label>
+                <input type="email" class="form-input" id="newRoleMemberEmail" placeholder="email@company.com" style="width:100%;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:12px;">Chức vụ / Vai trò *</label>
+                <select class="form-select" id="newRoleMemberRole" style="width:100%; font-weight:600;">
+                  <option value="Annotator">🏷️ Annotator</option>
+                  <option value="Annotator + QC">🔍 Annotator + QC</option>
+                  <option value="QC">🛡️ QC</option>
+                  <option value="Team Lead">👑 Team Lead</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size:12px;">Chỉ tiêu / ngày</label>
+                <input type="number" class="form-input" id="newRoleMemberTarget" value="1200" min="0" style="width:100%;">
+              </div>
+              <div>
+                <button type="button" class="btn btn-success" onclick="addMemberFromRolesTab()" style="width:100%;">
+                  ➕ Thêm Thành Viên
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bảng Danh Sách & Phân Quyền -->
           <div class="card">
-            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-              <div class="card-title">👥 Quản Lý Phân Quyền Vai Trò (10 Thành Viên)</div>
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div class="card-title">👥 Quản Lý Thành Viên & Phân Quyền Vai Trò</div>
               <button class="btn btn-warning btn-sm" onclick="saveMembersRolesData()">
-                💾 Lưu Thay Đổi Phân Quyền
+                💾 Lưu Thay Đổi Chức Vụ
               </button>
             </div>
             <div class="table-responsive">
@@ -1101,12 +1300,13 @@
                     <th style="width:50px;text-align:center;">STT</th>
                     <th>Họ và tên</th>
                     <th>Email</th>
-                    <th style="min-width:230px;">Vai Trò (Role)</th>
-                    <th style="width:120px;">Trạng thái</th>
+                    <th style="min-width:220px;">Chức vụ / Vai Trò (Role)</th>
+                    <th style="width:130px;text-align:center;">Trạng thái</th>
+                    <th style="width:100px;text-align:center;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="rolesTableBody">
-                  <tr><td colspan="5" style="text-align:center;padding:24px;">Đang tải danh sách thành viên...</td></tr>
+                  <tr><td colspan="6" style="text-align:center;padding:24px;">Đang tải danh sách thành viên...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1315,6 +1515,188 @@
   </div>
 
   <!-- Include Client JavaScript -->
+  
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: THANG ĐIỂM THAM CHIẾU (RUBRIC 5 MỨC CHO TỪNG CHỈ SỐ CON)    -->
+  <!-- ===================================================================== -->
+  <div class="eval-modal-overlay" id="evalRubricModal">
+    <div class="eval-modal-container">
+      <div class="eval-modal-header">
+        <div class="eval-modal-title">
+          <span>📖</span> Thang Điểm Tham Chiếu Chuẩn (Rubric 5 Mức Điểm)
+        </div>
+        <button class="modal-close" onclick="closeRubricModal()">&times;</button>
+      </div>
+
+      <div class="eval-modal-body">
+        <!-- Bộ lọc vai trò trong modal Rubric -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="eval-role-btn active" id="btnRubricRoleAnnotator" onclick="switchRubricModalRole('Annotator')">🏷️ Vai Trò Annotator (Gán Nhãn)</button>
+            <button type="button" class="eval-role-btn" id="btnRubricRoleQC" onclick="switchRubricModalRole('QC')">🔍 Vai Trò QC (Kiểm Tra)</button>
+          </div>
+          <span style="font-size:12.5px; color:var(--text-secondary); background:rgba(255,255,255,0.05); padding:4px 12px; border-radius:6px;">
+            Xếp loại chung: <strong>L3 ≥ 90</strong> · <strong>L2 từ 70 đến 89</strong> · <strong>L1 dưới 70</strong>
+          </span>
+        </div>
+
+        <div class="table-responsive" style="border: 1px solid #334155; border-radius: 10px; overflow: hidden;">
+          <table class="eval-rubric-table">
+            <thead>
+              <tr>
+                <th style="width:18%;">Tiêu chí & Chỉ số con</th>
+                <th style="width:16%; color:#4ade80;">90–100 (Xuất sắc / L3)</th>
+                <th style="width:17%; color:#60a5fa;">80–89 (Tốt / L2 cao)</th>
+                <th style="width:17%; color:#38bdf8;">70–79 (Đạt / L2 thấp)</th>
+                <th style="width:16%; color:#fbbf24;">60–69 (Cần cải thiện)</th>
+                <th style="width:16%; color:#f87171;">Dưới 60 (Chưa đạt / L1)</th>
+              </tr>
+            </thead>
+            <tbody id="evalRubricTableBody">
+              <!-- Render động qua JS theo vai trò được chọn -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="eval-modal-footer">
+        <span style="font-size:12px; color:var(--text-muted);">Tài liệu quy chuẩn tham chiếu nội bộ OJT/TTS VinFast Team T1 3D LiDAR.</span>
+        <button class="btn btn-secondary btn-sm" onclick="closeRubricModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: TỪ ĐIỂN NĂNG LỰC & DANH SÁCH KỸ NĂNG CẦN ĐÁNH GIÁ (4 NHÓM)   -->
+  <!-- ===================================================================== -->
+  <div class="eval-modal-overlay" id="evalCompetencyModal">
+    <div class="eval-modal-container">
+      <div class="eval-modal-header">
+        <div class="eval-modal-title">
+          <span>🎯</span> Từ Điển Năng Lực & Kỹ Năng Cần Đánh Giá (4 Nhóm Kỹ Năng)
+        </div>
+        <button class="modal-close" onclick="closeCompetencyModal()">&times;</button>
+      </div>
+
+      <div class="eval-modal-body">
+        <!-- Bộ lọc vai trò trong modal Năng Lực -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="eval-role-btn active" id="btnCompRoleAnnotator" onclick="switchCompetencyModalRole('annotator')">🏷️ Kỹ Năng Annotator</button>
+            <button type="button" class="eval-role-btn" id="btnCompRoleQC" onclick="switchCompetencyModalRole('qc')">🔍 Kỹ Năng QC</button>
+          </div>
+          <span style="font-size:12.5px; color:var(--text-secondary);">
+            Gồm 4 nhóm: <strong>Chuyên môn</strong> · <strong>Làm việc</strong> · <strong>Tự cải thiện</strong> · <strong>Thái độ & Hợp tác</strong>
+          </span>
+        </div>
+
+        <div id="evalCompetencyContainer">
+          <!-- Render động danh sách card kỹ năng qua JS -->
+        </div>
+      </div>
+
+      <div class="eval-modal-footer">
+        <span style="font-size:12px; color:var(--text-muted);">Cơ sở đối chiếu năng lực thực tế để Team Lead và Mentor đánh giá công bằng, minh bạch.</span>
+        <button class="btn btn-secondary btn-sm" onclick="closeCompetencyModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: CÀI ĐẶT NGƯỠNG ĐỊNH LƯỢNG ĐÁNH GIÁ (TEAM LEAD TÙY CHỈNH)     -->
+  <!-- ===================================================================== -->
+  <div class="eval-modal-overlay" id="evalThresholdModal">
+    <div class="eval-modal-container" style="max-width: 780px;">
+      <div class="eval-modal-header">
+        <div class="eval-modal-title">
+          <span>⚙️</span> Cài Đặt Ngưỡng Định Lượng Đánh Giá (Team Lead)
+        </div>
+        <button class="modal-close" onclick="closeThresholdModal()">&times;</button>
+      </div>
+
+      <div class="eval-modal-body">
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; line-height:1.5;">
+          Hệ thống cho phép Team Lead chủ động điều chỉnh các mốc số liệu định lượng để phù hợp với từng dự án và độ khó của dữ liệu:
+        </p>
+
+        <!-- Form cài đặt ngưỡng Annotator -->
+        <div style="background:#1e293b; border:1px solid #334155; border-radius:10px; padding:16px; margin-bottom:16px;">
+          <div style="font-size:14.5px; font-weight:800; color:#38bdf8; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+            <span>🏷️</span> Ngưỡng Đánh Giá Cho Vai Trò Annotator
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+            <div>
+              <label class="form-label" style="font-size:12px;">Sản lượng chuẩn 1.200 (đối tượng/ngày):</label>
+              <input type="number" class="form-input" id="th_ann_output_std" value="1200" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Mốc Xuất sắc L3 (≥ đối tượng/ngày):</label>
+              <input type="number" class="form-input" id="th_ann_output_l3" value="2000" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Mốc Đạt L2 thấp (từ đối tượng/ngày):</label>
+              <input type="number" class="form-input" id="th_ann_output_l2_low" value="900" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Mốc Cần cải thiện L1 (từ đối tượng/ngày):</label>
+              <input type="number" class="form-input" id="th_ann_output_l1" value="600" style="width:100%;">
+            </div>
+
+            <div>
+              <label class="form-label" style="font-size:12px;">Accuracy L3 (≥ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_ann_acc_l3" value="98.0" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Accuracy L2 cao (≥ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_ann_acc_l2_high" value="95.0" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Rework tối đa L3 (≤ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_ann_rwk_l3" value="2.0" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Rework tối đa L2 cao (≤ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_ann_rwk_l2_high" value="5.0" style="width:100%;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Form cài đặt ngưỡng QC -->
+        <div style="background:#1e293b; border:1px solid #334155; border-radius:10px; padding:16px;">
+          <div style="font-size:14.5px; font-weight:800; color:#34d399; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+            <span>🔍</span> Ngưỡng Đánh Giá Cho Vai Trò QC
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+            <div>
+              <label class="form-label" style="font-size:12px;">Khối lượng QC L3 (≥ % định mức):</label>
+              <input type="number" class="form-input" id="th_qc_vol_l3" value="120" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Khối lượng QC L2 cao (≥ % định mức):</label>
+              <input type="number" class="form-input" id="th_qc_vol_l2_high" value="100" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Tỉ lệ bỏ sót lỗi Miss Rate L3 (≤ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_qc_miss_l3" value="1.0" style="width:100%;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:12px;">Miss Rate L2 cao (≤ %):</label>
+              <input type="number" step="0.1" class="form-input" id="th_qc_miss_l2_high" value="3.0" style="width:100%;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="eval-modal-footer">
+        <button class="btn btn-secondary btn-sm" onclick="resetThresholdsClient()">🔄 Khôi Phục Mặc Định</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="closeThresholdModal()">Hủy</button>
+          <button class="btn btn-warning btn-sm" onclick="saveThresholdsClient()">💾 Lưu Cài Đặt Ngưỡng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <?!= include('js'); ?>
 
 </body>

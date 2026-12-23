@@ -1663,4 +1663,239 @@ body {
 #rptRootCauseSection .data-table tr:hover {
   background: rgba(255, 255, 255, 0.04);
 }
+
+/* ============================================================================ */
+/* NÂNG CẤP ĐÁNH GIÁ NĂNG LỰC: 4 TIÊU CHÍ (NS 30%, CL 40%, SL 15%, YT 15%)      */
+/* ============================================================================ */
+
+/* Vạch mốc 60 (L1 / Cần cải thiện) */
+.attitude-marker-60 {
+  position: absolute;
+  left: 60%;
+  top: -5px;
+  bottom: -5px;
+  width: 0;
+  border-left: 2px dashed #f59e0b;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Badges cho các mức phân loại */
+.attitude-badge.badge-l2-low {
+  background: rgba(2, 132, 199, 0.18) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(2, 132, 199, 0.45) !important;
+}
+.attitude-badge.badge-l1-mid {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+
+/* Gradients cho thanh bar */
+.attitude-bar-fill.fill-l2-low {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+.attitude-bar-fill.fill-l1-mid {
+  background: linear-gradient(90deg, #d97706, #f59e0b);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+}
+
+/* Viền Card nhận xét */
+.attitude-reason-card.card-border-l2-low {
+  border-color: rgba(2, 132, 199, 0.45);
+}
+.attitude-reason-card.card-border-l1-mid {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* Role Filter Buttons */
+.eval-role-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #94a3b8;
+  padding: 5px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.eval-role-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.eval-role-btn.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+}
+
+/* Formula Tag */
+.eval-formula-box {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 10px;
+  padding: 10px 16px;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.eval-formula-text {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.eval-formula-badge {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+/* Modals for Rubric, Competency Matrix, Thresholds */
+.eval-modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.eval-modal-container {
+  background: #0f172a;
+  border: 1.5px solid #334155;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 1100px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  animation: modalFadeIn 0.25s ease-out;
+  overflow: hidden;
+}
+.eval-modal-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1e293b;
+}
+.eval-modal-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.eval-modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+.eval-modal-footer {
+  padding: 14px 24px;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #0b1120;
+}
+.eval-rubric-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+.eval-rubric-table th {
+  background: #1e293b;
+  color: #cbd5e1;
+  padding: 10px 12px;
+  font-weight: 700;
+  border-bottom: 1.5px solid #334155;
+  text-align: left;
+}
+.eval-rubric-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: top;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+.eval-rubric-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+.competency-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  transition: all 0.2s ease;
+}
+.competency-card:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.competency-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.competency-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.competency-metric-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+.competency-def {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.competency-behaviors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.behavior-box {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.behavior-box.good {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: #a7f3d0;
+}
+.behavior-box.poor {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
 </style>

@@ -6,22 +6,11 @@
  * ============================================================================
  */
 
-var DEFAULT_10_MEMBERS = [
-  { MemberID: 'MB009', FullName: 'Nguyễn Tiến Sỹ', Role: 'Team Lead' },
-  { MemberID: 'MB001', FullName: 'Nguyễn Minh Tú', Role: 'Annotator + QC' },
-  { MemberID: 'MB010', FullName: 'Nguyễn Văn Tuyển', Role: 'Annotator + QC' },
-  { MemberID: 'MB002', FullName: 'Dư Văn Sang', Role: 'Annotator' },
-  { MemberID: 'MB003', FullName: 'Ngô Văn Cao', Role: 'Annotator' },
-  { MemberID: 'MB004', FullName: 'Nguyễn Công Bình', Role: 'Annotator' },
-  { MemberID: 'MB005', FullName: 'Nguyễn Hữu Dũng', Role: 'Annotator' },
-  { MemberID: 'MB006', FullName: 'Phạm Văn Thân', Role: 'Annotator' },
-  { MemberID: 'MB007', FullName: 'Bạch Khánh An', Role: 'Annotator' },
-  { MemberID: 'MB008', FullName: 'Trần Minh Hiếu', Role: 'Annotator' }
-];
+var DEFAULT_10_MEMBERS = [];
 
 // Global State
 var AppState = {
-  currentUser: { id: 'MB009', name: 'Nguyễn Tiến Sỹ', email: '', role: 'Team Lead' },
+  currentUser: { id: 'ADMIN', name: 'Team Lead', email: '', role: 'Team Lead' },
   members: DEFAULT_10_MEMBERS.slice(),
   projects: [],
   errorCategories: [],
@@ -260,6 +249,8 @@ function populateWeekDropdowns(weeks) {
   if (rankSelect) rankSelect.innerHTML = html;
   var attSelect = document.getElementById('attitudeWeekSelect');
   if (attSelect) attSelect.innerHTML = html;
+  var ttsSelect = document.getElementById('ttsEvalWeekSelect');
+  if (ttsSelect) ttsSelect.innerHTML = html;
 }
 
 function populateSelectDropdowns() {
@@ -393,6 +384,8 @@ function switchTab(tabId) {
     loadAttendanceTable();
   } else if (tabId === 'attitude') {
     loadAttitudeEvaluationData();
+  } else if (tabId === 'tts-eval') {
+    loadTtsEvalData();
   } else if (tabId === 'errors') {
     loadErrorLogsTable();
   } else if (tabId === 'rankings') {
@@ -937,11 +930,11 @@ function toggleDoneJobStatus() {
       outInput.placeholder = '0 (Hoặc sản lượng đã làm trước khi Done)';
     }
     if (tgtInput) {
-      tgtInput.dataset.prevTarget = tgtInput.value || '120';
+      tgtInput.dataset.prevTarget = tgtInput.value || '2000';
       tgtInput.value = '0';
       tgtInput.disabled = true;
       tgtInput.style.opacity = '0.6';
-      tgtInput.title = 'Đã chọn Done job: Chỉ tiêu ngày sẽ tự khớp theo sản lượng (đạt 100%), không bị tính target 120';
+      tgtInput.title = 'Đã chọn Done job: Chỉ tiêu ngày sẽ tự khớp theo sản lượng (đạt 100%), không bị tính target 2000';
     }
     if (noteInput && !noteInput.value.trim()) {
       noteInput.value = 'Done job';
@@ -953,7 +946,7 @@ function toggleDoneJobStatus() {
     if (tgtInput) {
       tgtInput.disabled = false;
       tgtInput.style.opacity = '1';
-      tgtInput.value = tgtInput.dataset.prevTarget || '120';
+      tgtInput.value = tgtInput.dataset.prevTarget || '2000';
       tgtInput.title = '';
     }
     if (noteInput && noteInput.value.trim() === 'Done job') {
@@ -1015,7 +1008,7 @@ function submitSingleDailyLog() {
     Output: numOutput,
     WorkHours: parseFloat(hours || 8),
     ReworkCount: parseFloat(rework || 0),
-    TargetPerDay: isDoneJob ? (numOutput > 0 ? numOutput : 0) : parseFloat(target || 120),
+    TargetPerDay: isDoneJob ? (numOutput > 0 ? numOutput : 0) : parseFloat(target || 2000),
     Note: finalNote,
     IsDoneJob: isDoneJob
   };
@@ -1164,7 +1157,7 @@ function renderDailyLogsHistoryTable(logs) {
     var note = log.Note || '';
     var noteLower = note.toLowerCase();
     var isDoneLog = log.IsDoneJob === true || log.IsDoneJob === 'Yes' || noteLower.indexOf('done') !== -1 || noteLower.indexOf('hoàn thành') !== -1;
-    var tgt = isDoneLog ? out : parseFloat(log.TargetPerDay || 120);
+    var tgt = isDoneLog ? out : parseFloat(log.TargetPerDay || 2000);
     var hrs = parseFloat(log.WorkHours || 8);
     var rwk = parseFloat(log.ReworkCount || 0);
     var acc = parseFloat(log.Accuracy !== undefined ? log.Accuracy : (out > 0 ? ((out - rwk) / out * 100) : 100));
@@ -2857,11 +2850,9 @@ function loadRolesManagementTab() {
         showToast('Không thể tải danh sách thành viên!', 'error');
         return;
       }
-      if (res.members && res.members.length > 0) {
-        AppState.members = res.members;
-        populateSelectDropdowns(); // Đồng bộ ngay danh sách thành viên và Role cho toàn bộ hệ thống
-      }
-      renderRolesTable(res.members, res.rolesList);
+      AppState.members = res.members || [];
+      populateSelectDropdowns(); // Đồng bộ ngay danh sách thành viên và Role cho toàn bộ hệ thống
+      renderRolesTable(AppState.members, res.rolesList);
     })
     .withFailureHandler(function(err) {
       hideLoading();
@@ -2874,43 +2865,54 @@ function renderRolesTable(members, rolesList) {
   var tbody = document.getElementById('rolesTableBody');
   if (!tbody) return;
 
+  members = members || [];
+  var standardRoles = (rolesList && rolesList.length > 0) ? rolesList : ['Annotator', 'Annotator + QC', 'QC', 'Team Lead'];
+
   var countTeamLead = 0;
   var countQC = 0;
   var countAnnotator = 0;
 
-  var html = '';
-  for (var i = 0; i < members.length; i++) {
-    var m = members[i];
-    var currentRole = m.Role || 'Annotator';
+  if (members.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted);">Chưa có thành viên nào. Hãy dùng form <strong>Thêm Thành Viên Mới</strong> ở phía trên để bắt đầu!</td></tr>';
+  } else {
+    var html = '';
+    for (var i = 0; i < members.length; i++) {
+      var m = members[i];
+      var currentRole = m.Role || 'Annotator';
 
-    // Đếm số lượng role
-    if (currentRole === 'Team Lead' || currentRole === 'ADMIN') countTeamLead++;
-    else if (currentRole === 'Annotator + QC' || currentRole === 'QA') countQC++;
-    else countAnnotator++;
+      if (currentRole === 'Team Lead' || currentRole === 'ADMIN') countTeamLead++;
+      else if (currentRole === 'Annotator + QC' || currentRole === 'QC' || currentRole === 'QA') countQC++;
+      else countAnnotator++;
 
-    var optRoles = '';
-    var standardRoles = ['Annotator', 'Annotator + QC', 'Team Lead'];
-    for (var r = 0; r < standardRoles.length; r++) {
-      var rName = standardRoles[r];
-      var isSel = (currentRole === rName) ? 'selected' : '';
-      var prefix = (rName === 'Team Lead') ? '👑 ' : (rName === 'Annotator + QC') ? '🔍 ' : '🏷️ ';
-      optRoles += '<option value="' + rName + '" ' + isSel + '>' + prefix + rName + '</option>';
+      var optRoles = '';
+      for (var r = 0; r < standardRoles.length; r++) {
+        var rName = standardRoles[r];
+        var isSel = (currentRole === rName) ? 'selected' : '';
+        var prefix = (rName === 'Team Lead') ? '👑 ' : (rName === 'Annotator + QC') ? '🔍 ' : (rName === 'QC') ? '🛡️ ' : '🏷️ ';
+        optRoles += '<option value="' + rName + '" ' + isSel + '>' + prefix + rName + '</option>';
+      }
+
+      var safeName = String(m.FullName || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      var safeId = String(m.MemberID || '').replace(/"/g, '&quot;');
+      var safeNameAttr = String(m.FullName || '').replace(/"/g, '&quot;');
+
+      html += '<tr>'
+        + '<td style="text-align:center;font-weight:700;">' + (i + 1) + '</td>'
+        + '<td><strong>' + safeName + '</strong></td>'
+        + '<td>' + (m.Email || '--') + '</td>'
+        + '<td>'
+        +   '<select class="form-select form-select-sm member-role-select" data-id="' + safeId + '" style="font-weight:600;">'
+        +     optRoles
+        +   '</select>'
+        + '</td>'
+        + '<td style="text-align:center;"><span class="badge" style="background:rgba(16,185,129,0.15);color:var(--success);">Đang hoạt động</span></td>'
+        + '<td style="text-align:center;">'
+        +   '<button type="button" class="btn btn-danger btn-sm" data-id="' + safeId + '" data-name="' + safeNameAttr + '" onclick="deleteMemberFromRolesTab(this.dataset.id, this.dataset.name)" title="Xóa thành viên này">🗑️ Xóa</button>'
+        + '</td>'
+        + '</tr>';
     }
-
-    html += '<tr>'
-      + '<td style="text-align:center;font-weight:700;">' + (i + 1) + '</td>'
-      + '<td><strong>' + m.FullName + '</strong></td>'
-      + '<td>' + (m.Email || '--') + '</td>'
-      + '<td>'
-      +   '<select class="form-select form-select-sm member-role-select" data-id="' + m.MemberID + '" style="font-weight:600;">'
-      +     optRoles
-      +   '</select>'
-      + '</td>'
-      + '<td><span class="badge" style="background:rgba(16,185,129,0.15);color:var(--success);">Đang hoạt động</span></td>'
-      + '</tr>';
+    tbody.innerHTML = html;
   }
-
-  tbody.innerHTML = html;
 
   // Cập nhật thẻ đếm
   var elTL = document.getElementById('roleCountTeamLead');
@@ -2921,10 +2923,79 @@ function renderRolesTable(members, rolesList) {
   if (elAnn) elAnn.innerText = countAnnotator;
 }
 
+function addMemberFromRolesTab() {
+  var nameEl = document.getElementById('newRoleMemberName');
+  var emailEl = document.getElementById('newRoleMemberEmail');
+  var roleEl = document.getElementById('newRoleMemberRole');
+  var targetEl = document.getElementById('newRoleMemberTarget');
+
+  var fullName = nameEl ? nameEl.value.trim() : '';
+  var email = emailEl ? emailEl.value.trim() : '';
+  var role = roleEl ? roleEl.value : 'Annotator';
+  var dailyTarget = targetEl ? parseFloat(targetEl.value || 1200) : 1200;
+
+  if (!fullName) {
+    showToast('Vui lòng nhập họ và tên thành viên!', 'warning');
+    if (nameEl) nameEl.focus();
+    return;
+  }
+
+  var memberData = {
+    FullName: fullName,
+    Email: email,
+    Role: role,
+    DailyTarget: isNaN(dailyTarget) ? 1200 : dailyTarget,
+    Status: 'Active'
+  };
+
+  showLoading('Đang thêm thành viên mới...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res && res.success) {
+        showToast('Đã thêm thành viên "' + fullName + '" (' + role + ')!', 'success');
+        if (nameEl) nameEl.value = '';
+        if (emailEl) emailEl.value = '';
+        loadRolesManagementTab();
+      } else {
+        showToast(res ? res.message : 'Lỗi khi thêm thành viên!', 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi thêm thành viên: ' + err.message, 'error');
+    })
+    .saveMember(memberData);
+}
+
+function deleteMemberFromRolesTab(memberId, memberName) {
+  if (!memberId) return;
+  if (!confirm('Bạn có chắc chắn muốn xóa thành viên "' + (memberName || memberId) + '" khỏi danh sách?')) {
+    return;
+  }
+
+  showLoading('Đang xóa thành viên...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res && res.success) {
+        showToast(res.message || 'Đã xóa thành viên thành công!', 'success');
+        loadRolesManagementTab();
+      } else {
+        showToast(res ? res.message : 'Lỗi khi xóa thành viên!', 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi xóa thành viên: ' + err.message, 'error');
+    })
+    .deleteMember(memberId);
+}
+
 function saveMembersRolesData() {
   var selects = document.querySelectorAll('.member-role-select');
   if (!selects || selects.length === 0) {
-    showToast('Không tìm thấy danh sách thành viên!', 'warning');
+    showToast('Không có thành viên nào để lưu!', 'warning');
     return;
   }
 
@@ -2936,7 +3007,7 @@ function saveMembersRolesData() {
     }
   });
 
-  showLoading('Đang lưu thay đổi phân quyền...');
+  showLoading('Đang lưu thay đổi chức vụ / phân quyền...');
   google.script.run
     .withSuccessHandler(function(res) {
       hideLoading();
@@ -2958,18 +3029,28 @@ function saveMembersRolesData() {
 // ============================================================================
 
 var currentAttitudeData = null;
-var currentEvalCategory = 'attitude'; // 'attitude' | 'skill' | 'output' | 'overall'
+var currentEvalCategory = 'overall'; // 'overall' | 'productivity' | 'quality' | 'rework' | 'attitude'
+var currentEvalRoleFilter = 'ALL';   // 'ALL' | 'ANNOTATOR' | 'QC'
+var currentRubricModalRole = 'Annotator';
+var currentCompetencyModalRole = 'annotator';
 
 /**
- * Chuyển đổi giữa 4 nhóm năng lực: Attitude, Skill, Output, Tổng Hợp
+ * Chuyển đổi giữa 5 nhóm: Năng suất (30%), Chất lượng (40%), Sửa lỗi (15%), Ý thức (15%), Tổng Hợp (100%)
  */
 function switchEvalCategory(cat) {
-  currentEvalCategory = cat || 'attitude';
-  var btns = ['Attitude', 'Skill', 'Output', 'Overall'];
-  btns.forEach(function(b) {
-    var el = document.getElementById('tabBtn' + b);
+  currentEvalCategory = cat || 'overall';
+  var tabs = [
+    { id: 'tabBtnProductivity', cat: 'productivity' },
+    { id: 'tabBtnQuality', cat: 'quality' },
+    { id: 'tabBtnRework', cat: 'rework' },
+    { id: 'tabBtnAttitude', cat: 'attitude' },
+    { id: 'tabBtnOverall', cat: 'overall' }
+  ];
+
+  tabs.forEach(function(t) {
+    var el = document.getElementById(t.id);
     if (el) {
-      if (b.toLowerCase() === currentEvalCategory) {
+      if (t.cat === currentEvalCategory) {
         el.classList.add('active');
       } else {
         el.classList.remove('active');
@@ -2981,23 +3062,33 @@ function switchEvalCategory(cat) {
 }
 
 /**
- * Bật/Tắt hiển thị Bảng Thang Điểm Tham Chiếu Chuẩn VinFast
+ * Lọc danh sách đánh giá theo vai trò: Tất cả | Annotator | QC
  */
-function toggleReferenceMatrix() {
-  var box = document.getElementById('refMatrixBox');
-  if (box) {
-    box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
-  }
+function setEvalRoleFilter(role) {
+  currentEvalRoleFilter = role || 'ALL';
+  var roles = ['All', 'Annotator', 'QC'];
+  roles.forEach(function(r) {
+    var btn = document.getElementById('btnRole' + r);
+    if (btn) {
+      if (r.toUpperCase() === currentEvalRoleFilter) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    }
+  });
+
+  renderCurrentEvaluation();
 }
 
 /**
- * Tải dữ liệu Đánh Giá Năng Lực theo tuần được chọn
+ * Tải dữ liệu Đánh Giá Năng Lực theo tuần được chọn từ Backend
  */
 function loadAttitudeEvaluationData() {
   var weekSelect = document.getElementById('attitudeWeekSelect');
   var weekVal = weekSelect ? weekSelect.value : '';
 
-  showLoading('Đang phân tích Điểm danh & KPI tạo Đánh Giá Năng Lực...');
+  showLoading('Đang phân tích dữ liệu 4 tiêu chí tạo Đánh Giá Năng Lực...');
   google.script.run
     .withSuccessHandler(function(res) {
       hideLoading();
@@ -3016,26 +3107,71 @@ function loadAttitudeEvaluationData() {
 }
 
 /**
- * Phân loại nhanh điểm số ở Client theo thang 1-100:
- * 90-100: L3 | 80-89: L2 | 70-79: L2 | 50-69: L1 | <50: <L1
+ * Phân loại điểm số theo 5 mức chuẩn tham chiếu VinFast (Thang 1-100)
+ * Xếp loại chung: L3 >= 90, L2 từ 70 đến 89, L1 dưới 70
  */
 function getClientEvalClassObj(score) {
   var s = Math.round(Number(score) || 0);
   if (s >= 90) {
-    return { level: 'L3', badgeClass: 'badge-l3', fillClass: 'fill-l3', borderClass: 'card-border-l3' };
+    return {
+      level: 'L3',
+      subLevel: 'Xuất sắc',
+      bracket: '90 - 100',
+      badgeClass: 'badge-l3',
+      fillClass: 'fill-l3',
+      borderClass: 'card-border-l3',
+      color: '#10b981',
+      label: 'L3 (Xuất sắc)'
+    };
   } else if (s >= 80) {
-    return { level: 'L2', badgeClass: 'badge-l2', fillClass: 'fill-l2', borderClass: 'card-border-l2' };
+    return {
+      level: 'L2 cao',
+      subLevel: 'Tốt',
+      bracket: '80 - 89',
+      badgeClass: 'badge-l2',
+      fillClass: 'fill-l2',
+      borderClass: 'card-border-l2',
+      color: '#2563eb',
+      label: 'L2 cao (Tốt)'
+    };
   } else if (s >= 70) {
-    return { level: 'L2', badgeClass: 'badge-l2', fillClass: 'fill-l2', borderClass: 'card-border-l2' };
-  } else if (s >= 50) {
-    return { level: 'L1', badgeClass: 'badge-l1', fillClass: 'fill-l1', borderClass: 'card-border-l1' };
+    return {
+      level: 'L2 thấp',
+      subLevel: 'Đạt',
+      bracket: '70 - 79',
+      badgeClass: 'badge-l2-low',
+      fillClass: 'fill-l2-low',
+      borderClass: 'card-border-l2-low',
+      color: '#0284c7',
+      label: 'L2 thấp (Đạt)'
+    };
+  } else if (s >= 60) {
+    return {
+      level: 'L1',
+      subLevel: 'Cần cải thiện',
+      bracket: '60 - 69',
+      badgeClass: 'badge-l1-mid',
+      fillClass: 'fill-l1-mid',
+      borderClass: 'card-border-l1-mid',
+      color: '#f59e0b',
+      label: 'L1 (Cần cải thiện)'
+    };
   } else {
-    return { level: '< L1', badgeClass: 'badge-below', fillClass: 'fill-below', borderClass: 'card-border-below' };
+    return {
+      level: '< L1',
+      subLevel: 'Chưa đạt',
+      bracket: 'Dưới 60',
+      badgeClass: 'badge-below',
+      fillClass: 'fill-below',
+      borderClass: 'card-border-below',
+      color: '#ef4444',
+      label: 'Chưa đạt (< L1)'
+    };
   }
 }
 
 /**
- * Hiển thị dữ liệu Đánh Giá Năng Lực theo tab được chọn
+ * Hiển thị dữ liệu Đánh Giá Năng Lực theo tab và bộ lọc vai trò
  */
 function renderCurrentEvaluation() {
   var data = currentAttitudeData;
@@ -3056,202 +3192,367 @@ function renderCurrentEvaluation() {
 
   // 1. Thống kê trên Header Banner
   var elAvg = document.getElementById('attitudeTeamAvgStat');
-  var elRatio = document.getElementById('attitudeOnTimeRatioStat');
+  var elL3Ratio = document.getElementById('attitudeL3RatioStat');
+  var elL2Ratio = document.getElementById('attitudeL2RatioStat');
+  var elL1Ratio = document.getElementById('attitudeL1RatioStat');
   var elAvgLabel = document.getElementById('attitudeAvgStatLabel');
-  var elRatioLabel = document.getElementById('attitudeRatioStatLabel');
   var elTitle = document.getElementById('attitudeMainTitle');
   var elDesc = document.getElementById('attitudeBannerDesc');
   var elHeaderTag = document.getElementById('attitudeTeamHeaderTag');
   var elFootLeft = document.getElementById('attitudeFooterLeft');
   var elFootRight = document.getElementById('attitudeFooterRight');
 
-  if (elHeaderTag) elHeaderTag.innerText = (data.teamName || 'VINFAST · TEAM T1 3D LIDAR') + ' · TEAM LEAD ' + (data.teamLead || 'NGUYỄN TIẾN SỸ').toUpperCase();
+  if (elHeaderTag) elHeaderTag.innerText = (data.teamName || 'VINFAST · TEAM T1 3D LIDAR') + ' · TEAM LEAD ' + (data.teamLead || 'TEAM LEAD').toUpperCase();
   if (elFootLeft) elFootLeft.innerText = 'Đánh giá Năng lực OJT / TTS · ' + (data.teamName || 'Team T1 3D LIDAR') + ' · Tầng 28';
-  if (elFootRight) elFootRight.innerText = 'Team lead: ' + (data.teamLead || 'Nguyễn Tiến Sỹ');
+  if (elFootRight) elFootRight.innerText = 'Team lead: ' + (data.teamLead || 'Team Lead');
 
-  var catData = data[currentEvalCategory] || data.attitude;
+  var catData = data[currentEvalCategory] || data.overall;
   if (!catData) return;
 
-  if (elAvg) elAvg.innerText = catData.avgTeamScore || '--';
-  if (elRatio) elRatio.innerText = catData.completedOnTimeRatio || '--';
-  if (elAvgLabel) elAvgLabel.innerText = currentEvalCategory === 'overall' ? 'TB ĐIỂM TỔNG HỢP' : ('TB ' + currentEvalCategory.toUpperCase());
-  if (elRatioLabel) elRatioLabel.innerText = 'ĐẠT CHUẨN L2 - L3';
+  // Tính thống kê theo danh mục hiện tại
+  var allMembersInCat = catData.members || [];
+  var l3Count = 0;
+  var l2Count = 0;
+  var l1Count = 0;
+  var sumScore = 0;
+
+  for (var i = 0; i < allMembersInCat.length; i++) {
+    var sc = allMembersInCat[i].score;
+    sumScore += sc;
+    if (sc >= 90) l3Count++;
+    else if (sc >= 70) l2Count++;
+    else l1Count++;
+  }
+  var catTotal = allMembersInCat.length || 1;
+  var catAvg = (sumScore / catTotal).toFixed(1).replace('.', ',');
+
+  if (elAvg) elAvg.innerText = catAvg;
+  if (elL3Ratio) elL3Ratio.innerText = l3Count + '/' + catTotal;
+  if (elL2Ratio) elL2Ratio.innerText = l2Count + '/' + catTotal;
+  if (elL1Ratio) elL1Ratio.innerText = l1Count + '/' + catTotal;
+  if (elAvgLabel) {
+    if (currentEvalCategory === 'overall') elAvgLabel.innerText = 'TB ĐIỂM TỔNG HỢP';
+    else if (currentEvalCategory === 'productivity') elAvgLabel.innerText = 'TB NĂNG SUẤT (30%)';
+    else if (currentEvalCategory === 'quality') elAvgLabel.innerText = 'TB CHẤT LƯỢNG (40%)';
+    else if (currentEvalCategory === 'rework') elAvgLabel.innerText = 'TB SỬA LỖI (15%)';
+    else if (currentEvalCategory === 'attitude') elAvgLabel.innerText = 'TB Ý THỨC (15%)';
+  }
 
   if (elTitle) {
-    if (currentEvalCategory === 'attitude') elTitle.innerText = 'Đánh giá Attitude (Thái độ & Thích ứng · 20%)';
-    else if (currentEvalCategory === 'skill') elTitle.innerText = 'Đánh giá Skill (Năng lực chuyên môn · 50%)';
-    else if (currentEvalCategory === 'output') elTitle.innerText = 'Đánh giá Output (Chất lượng kết quả & Độ tin cậy · 30%)';
-    else elTitle.innerText = 'Tổng Hợp Đánh Giá Năng Lực Thành Viên (100%)';
+    if (currentEvalCategory === 'overall') elTitle.innerText = 'Tổng Hợp Đánh Giá Năng Lực Thành Viên (100%)';
+    else if (currentEvalCategory === 'productivity') elTitle.innerText = '1. Đánh giá Năng Suất (30%) · Sản lượng chuẩn 1.200';
+    else if (currentEvalCategory === 'quality') elTitle.innerText = '2. Đánh giá Chất Lượng (40%) · Độ chính xác & Kiểm soát lỗi';
+    else if (currentEvalCategory === 'rework') elTitle.innerText = '3. Đánh giá Hiệu Quả Sửa Lỗi (15%) · Rework & Tự khắc phục';
+    else if (currentEvalCategory === 'attitude') elTitle.innerText = '4. Đánh giá Ý Thức (15%) · Kỷ luật, Trách nhiệm & Hợp tác';
   }
 
   if (elDesc) {
-    elDesc.innerHTML = '<strong>' + (catData.desc || '') + '</strong> (Dữ liệu tuần ' + (data.displayRange || '') + '). Mentor: <strong>' + (data.mentor || 'Vũ Trọng Duyệt') + '</strong> · Team Lead: <strong>' + (data.teamLead || 'Nguyễn Tiến Sỹ') + '</strong>.';
+    elDesc.innerHTML = '<strong>' + (catData.desc || '') + '</strong> (Dữ liệu tuần ' + (data.displayRange || '') + '). Mentor: <strong>' + (data.mentor || 'Mentor') + '</strong> · Team Lead: <strong>' + (data.teamLead || 'Team Lead') + '</strong>.';
   }
 
-  // 2. Render Header & Rows của Bảng Đánh Giá
+  // 2. Lọc danh sách thành viên theo Vai trò được chọn
+  var filteredMembers = allMembersInCat.filter(function(m) {
+    if (currentEvalRoleFilter === 'ANNOTATOR') return !m.isQC;
+    if (currentEvalRoleFilter === 'QC') return m.isQC;
+    return true;
+  });
+
+  // 3. Render Header & Rows của Bảng Đánh Giá
   var thead = document.getElementById('attitudeTableHead');
   var tbody = document.getElementById('attitudeTableBody');
   var legendBox = document.getElementById('attitudeLegendBox');
+  if (legendBox) legendBox.style.display = 'flex';
 
   if (currentEvalCategory === 'overall') {
+    // ---------------- TAB TỔNG HỢP (100%) ----------------
     if (thead) {
       thead.innerHTML = '<tr>'
-        + '<th style="width:50px; text-align:center;">#</th>'
-        + '<th style="width:210px;">THÀNH VIÊN</th>'
-        + '<th style="width:140px; text-align:center;">ATTITUDE (20%)</th>'
-        + '<th style="width:140px; text-align:center;">SKILL (50%)</th>'
-        + '<th style="width:140px; text-align:center;">OUTPUT (30%)</th>'
-        + '<th style="width:120px; text-align:center;">TỔNG ĐIỂM</th>'
-        + '<th style="width:120px; text-align:center;">XẾP LOẠI CHUNG</th>'
+        + '<th style="width:48px; text-align:center;">#</th>'
+        + '<th style="width:200px;">THÀNH VIÊN</th>'
+        + '<th style="width:130px; text-align:center;">NĂNG SUẤT (30%)</th>'
+        + '<th style="width:130px; text-align:center;">CHẤT LƯỢNG (40%)</th>'
+        + '<th style="width:130px; text-align:center;">SỬA LỖI (15%)</th>'
+        + '<th style="width:130px; text-align:center;">Ý THỨC (15%)</th>'
+        + '<th style="width:110px; text-align:center;">TỔNG ĐIỂM</th>'
+        + '<th style="width:140px; text-align:center;">XẾP LOẠI CHUNG</th>'
         + '</tr>';
     }
-    if (legendBox) legendBox.style.display = 'flex';
 
     if (tbody) {
-      var oList = catData.members || [];
-      var oHtml = '';
-      for (var i = 0; i < oList.length; i++) {
-        var om = oList[i];
-        var attCls = getClientEvalClassObj(om.attScore);
-        var skillCls = getClientEvalClassObj(om.skillScore);
-        var outCls = getClientEvalClassObj(om.outputScore);
-        var ovCls = getClientEvalClassObj(om.score);
+      if (filteredMembers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Không có thành viên thuộc vai trò này.</td></tr>';
+      } else {
+        var oHtml = '';
+        for (var i = 0; i < filteredMembers.length; i++) {
+          var om = filteredMembers[i];
+          var ovCls = getClientEvalClassObj(om.score);
+          var nsCls = getClientEvalClassObj(om.nsScore);
+          var clCls = getClientEvalClassObj(om.clScore);
+          var slCls = getClientEvalClassObj(om.slScore);
+          var ytCls = getClientEvalClassObj(om.ytScore);
 
-        oHtml += '<tr class="attitude-row" data-id="' + om.memberId + '">'
-          + '<td class="attitude-rank-col">' + om.rankStr + '</td>'
-          + '<td>'
-          + '  <div class="attitude-member-col">'
-          + '    <span class="attitude-avatar">' + om.initials + '</span>'
-          + '    <div><div class="attitude-name-text">' + om.memberName + '</div><small style="color:var(--text-muted);">' + (om.role || '') + '</small></div>'
-          + '  </div>'
-          + '</td>'
-          + '<td style="text-align:center;"><strong style="font-size:16px;">' + om.attScore + '</strong> <span class="attitude-badge ' + attCls.badgeClass + '" style="padding:2px 8px;font-size:11px;margin-left:4px;">' + attCls.level + '</span></td>'
-          + '<td style="text-align:center;"><strong style="font-size:16px;">' + om.skillScore + '</strong> <span class="attitude-badge ' + skillCls.badgeClass + '" style="padding:2px 8px;font-size:11px;margin-left:4px;">' + skillCls.level + '</span></td>'
-          + '<td style="text-align:center;"><strong style="font-size:16px;">' + om.outputScore + '</strong> <span class="attitude-badge ' + outCls.badgeClass + '" style="padding:2px 8px;font-size:11px;margin-left:4px;">' + outCls.level + '</span></td>'
-          + '<td style="text-align:center;"><span class="attitude-score-num" style="font-size:22px;color:#2563eb;">' + om.score + '</span></td>'
-          + '<td style="text-align:center;"><span class="attitude-badge ' + ovCls.badgeClass + '" style="font-size:13px;padding:5px 14px;">' + ovCls.level + '</span></td>'
-          + '</tr>';
+          var roleBadge = om.isQC
+            ? '<span class="badge" style="background:rgba(59,130,246,0.18);color:#60a5fa;font-size:10px;padding:2px 6px;">' + (om.role || 'QC') + '</span>'
+            : '<span class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;font-size:10px;padding:2px 6px;">' + (om.role || 'Annotator') + '</span>';
+
+          var nsCell = canEdit
+            ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.nsScore + '" data-mid="' + om.memberId + '" data-key="ns" oninput="onSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:62px;text-align:center;font-weight:700;padding:3px 4px;">'
+            : '<strong style="font-size:15px;">' + om.nsScore + '</strong> <span class="attitude-badge ' + nsCls.badgeClass + '" style="padding:1px 6px;font-size:10px;">' + nsCls.level + '</span>';
+
+          var clCell = canEdit
+            ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.clScore + '" data-mid="' + om.memberId + '" data-key="cl" oninput="onSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:62px;text-align:center;font-weight:700;padding:3px 4px;">'
+            : '<strong style="font-size:15px;">' + om.clScore + '</strong> <span class="attitude-badge ' + clCls.badgeClass + '" style="padding:1px 6px;font-size:10px;">' + clCls.level + '</span>';
+
+          var slCell = canEdit
+            ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.slScore + '" data-mid="' + om.memberId + '" data-key="sl" oninput="onSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:62px;text-align:center;font-weight:700;padding:3px 4px;">'
+            : '<strong style="font-size:15px;">' + om.slScore + '</strong> <span class="attitude-badge ' + slCls.badgeClass + '" style="padding:1px 6px;font-size:10px;">' + slCls.level + '</span>';
+
+          var ytCell = canEdit
+            ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.ytScore + '" data-mid="' + om.memberId + '" data-key="yt" oninput="onSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:62px;text-align:center;font-weight:700;padding:3px 4px;">'
+            : '<strong style="font-size:15px;">' + om.ytScore + '</strong> <span class="attitude-badge ' + ytCls.badgeClass + '" style="padding:1px 6px;font-size:10px;">' + ytCls.level + '</span>';
+
+          oHtml += '<tr class="attitude-row" data-id="' + om.memberId + '">'
+            + '<td class="attitude-rank-col">' + om.rankStr + '</td>'
+            + '<td>'
+            + '  <div class="attitude-member-col">'
+            + '    <span class="attitude-avatar">' + om.initials + '</span>'
+            + '    <div><div class="attitude-name-text">' + om.memberName + '</div>' + roleBadge + '</div>'
+            + '  </div>'
+            + '</td>'
+            + '<td style="text-align:center;">' + nsCell + '</td>'
+            + '<td style="text-align:center;">' + clCell + '</td>'
+            + '<td style="text-align:center;">' + slCell + '</td>'
+            + '<td style="text-align:center;">' + ytCell + '</td>'
+            + '<td style="text-align:center;"><span class="attitude-score-num" id="ovTotal_' + om.memberId + '" style="font-size:22px;color:#38bdf8;">' + om.score + '</span></td>'
+            + '<td style="text-align:center;"><span class="attitude-badge ' + ovCls.badgeClass + '" id="ovBadge_' + om.memberId + '" style="font-size:12.5px;padding:5px 12px;">' + ovCls.level + ' (' + ovCls.subLevel + ')</span></td>'
+            + '</tr>';
+        }
+        tbody.innerHTML = oHtml;
       }
-      tbody.innerHTML = oHtml;
     }
   } else {
-    // Single category (Attitude, Skill, Output)
+    // ---------------- TAB ĐƠN TIÊU CHÍ (Năng suất, Chất lượng, Sửa lỗi, Ý thức) ----------------
     if (thead) {
       thead.innerHTML = '<tr>'
-        + '<th style="width:50px; text-align:center;">#</th>'
-        + '<th style="width:230px;">THÀNH VIÊN</th>'
-        + '<th>TIẾN TRÌNH ĐIỂM SỐ · THANG 1–100</th>'
-        + '<th style="width:90px; text-align:center;">ĐIỂM</th>'
-        + '<th style="width:120px; text-align:center;">XẾP LOẠI</th>'
+        + '<th style="width:48px; text-align:center;">#</th>'
+        + '<th style="width:200px;">THÀNH VIÊN</th>'
+        + '<th style="min-width:210px;">SỐ LIỆU THỰC TẾ TRONG TUẦN</th>'
+        + '<th style="min-width:220px;">TIẾN TRÌNH ĐIỂM SỐ · THANG 1–100</th>'
+        + '<th style="width:85px; text-align:center;">ĐIỂM</th>'
+        + '<th style="width:130px; text-align:center;">XẾP LOẠI</th>'
         + '</tr>';
     }
-    if (legendBox) legendBox.style.display = 'flex';
 
     if (tbody) {
-      var sList = catData.members || [];
-      var sHtml = '';
-      for (var k = 0; k < sList.length; k++) {
-        var sm = sList[k];
-        var pct = Math.max(3, Math.min(100, sm.score));
-        var clsObj = getClientEvalClassObj(sm.score);
+      if (filteredMembers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Không có thành viên thuộc vai trò này.</td></tr>';
+      } else {
+        var sHtml = '';
+        for (var k = 0; k < filteredMembers.length; k++) {
+          var sm = filteredMembers[k];
+          var pct = Math.max(3, Math.min(100, sm.score));
+          var clsObj = getClientEvalClassObj(sm.score);
 
-        var scoreCellHtml = '';
-        if (canEdit) {
-          scoreCellHtml = '<input type="number" min="1" max="100" class="form-input attitude-score-input" data-cat="' + currentEvalCategory + '" data-id="' + sm.memberId + '" value="' + sm.score + '" oninput="onEvalScoreInputChange(\'' + currentEvalCategory + '\', \'' + sm.memberId + '\', this.value)" style="width:72px;text-align:center;font-weight:800;font-size:17px;padding:4px 6px;">';
-        } else {
-          scoreCellHtml = '<span class="attitude-score-num">' + sm.score + '</span>';
+          var roleBadge2 = sm.isQC
+            ? '<span class="badge" style="background:rgba(59,130,246,0.18);color:#60a5fa;font-size:10px;padding:2px 6px;">' + (sm.role || 'QC') + '</span>'
+            : '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;font-size:10px;padding:2px 6px;">' + (sm.role || 'Annotator') + '</span>';
+
+          var realMetricsHtml = '';
+          var st = sm.stats || {};
+          if (currentEvalCategory === 'productivity') {
+            if (!sm.isQC) {
+              var avgOut = st.avgDailyOutput || 0;
+              var doneStr = st.doneDaysCount > 0 ? (' · <span style="color:#c084fc;font-weight:700;">' + st.doneDaysCount + ' ngày Done job</span>') : '';
+              realMetricsHtml = 'TB <strong>' + avgOut.toLocaleString('vi-VN') + '</strong> đối tượng/ngày (chuẩn 1.200)' + doneStr;
+            } else {
+              realMetricsHtml = 'Khối lượng kiểm tra đạt chuẩn QC · Đảm bảo tiến độ luân chuyển';
+            }
+          } else if (currentEvalCategory === 'quality') {
+            if (!sm.isQC) {
+              var acc = st.accuracy || '100';
+              var errDetail = st.errorTypes && st.errorTypes.length > 0 ? (' (' + st.errorTypes.slice(0, 2).join(', ') + ')') : '';
+              realMetricsHtml = 'Accuracy: <strong>' + acc + '%</strong> · ' + (st.errorCount || 0) + ' lỗi' + errDetail;
+            } else {
+              realMetricsHtml = 'Độ chính xác phân loại lỗi đạt chuẩn · Thẩm định đúng tiêu chuẩn';
+            }
+          } else if (currentEvalCategory === 'rework') {
+            if (!sm.isQC) {
+              realMetricsHtml = 'Tỉ lệ Rework: <strong>' + (st.reworkRate || 0) + '%</strong> · Tổng rework: <strong>' + (st.totalRework || 0) + '</strong> lần';
+            } else {
+              realMetricsHtml = 'Miss rate: <strong>≤ 1.0%</strong> · Nghiệm thu sau fix nghiêm túc';
+            }
+          } else if (currentEvalCategory === 'attitude') {
+            var pres = st.presentCount || 0;
+            var late = st.lateCount || 0;
+            var ab = st.absentCount || 0;
+            var dem = st.demeanorFailCount || 0;
+            var attParts = ['Có mặt: ' + pres + ' ngày'];
+            if (late > 0) attParts.push('<span style="color:#f59e0b;">Muộn ' + late + ' lần</span>');
+            if (ab > 0) attParts.push('<span style="color:#ef4444;">Vắng ' + ab + ' ngày</span>');
+            if (dem > 0) attParts.push('<span style="color:#ef4444;">Tác phong ' + dem + '</span>');
+            realMetricsHtml = attParts.join(' · ');
+          }
+
+          var scoreCellHtml = '';
+          if (canEdit) {
+            scoreCellHtml = '<input type="number" min="1" max="100" class="form-input attitude-score-input" data-cat="' + currentEvalCategory + '" data-id="' + sm.memberId + '" value="' + sm.score + '" oninput="onEvalScoreInputChange(this.dataset.cat, this.dataset.id, this.value)" style="width:70px;text-align:center;font-weight:800;font-size:16px;padding:3px 6px;">';
+          } else {
+            scoreCellHtml = '<span class="attitude-score-num">' + sm.score + '</span>';
+          }
+
+          sHtml += '<tr class="attitude-row" data-id="' + sm.memberId + '">'
+            + '<td class="attitude-rank-col">' + sm.rankStr + '</td>'
+            + '<td>'
+            + '  <div class="attitude-member-col">'
+            + '    <span class="attitude-avatar">' + sm.initials + '</span>'
+            + '    <div><div class="attitude-name-text">' + sm.memberName + '</div>' + roleBadge2 + '</div>'
+            + '  </div>'
+            + '</td>'
+            + '<td style="font-size:12px;color:#cbd5e1;">' + realMetricsHtml + '</td>'
+            + '<td class="attitude-bar-cell">'
+            + '  <div class="attitude-bar-wrapper">'
+            + '    <div class="attitude-marker-60" title="Mốc 60 (L1 / Cần cải thiện)"></div>'
+            + '    <div class="attitude-marker-70" title="Mốc 70 (L2 thấp / Đạt)"></div>'
+            + '    <div class="attitude-marker-80" title="Mốc 80 (L2 cao / Tốt)"></div>'
+            + '    <div class="attitude-marker-90" title="Mốc 90 (L3 / Xuất sắc)"></div>'
+            + '    <div class="attitude-bar-fill ' + clsObj.fillClass + '" id="evalBar_' + sm.memberId + '" style="width: ' + pct + '%;"></div>'
+            + '  </div>'
+            + '</td>'
+            + '<td style="text-align:center;">' + scoreCellHtml + '</td>'
+            + '<td style="text-align:center;">'
+            + '  <span class="attitude-badge ' + clsObj.badgeClass + '" id="evalBadge_' + sm.memberId + '">' + clsObj.level + '</span>'
+            + '</td>'
+            + '</tr>';
         }
-
-        sHtml += '<tr class="attitude-row" data-id="' + sm.memberId + '">'
-          + '<td class="attitude-rank-col">' + sm.rankStr + '</td>'
-          + '<td>'
-          + '  <div class="attitude-member-col">'
-          + '    <span class="attitude-avatar">' + sm.initials + '</span>'
-          + '    <div><div class="attitude-name-text">' + sm.memberName + '</div><small style="color:var(--text-muted);">' + (sm.role || '') + '</small></div>'
-          + '  </div>'
-          + '</td>'
-          + '<td class="attitude-bar-cell">'
-          + '  <div class="attitude-bar-wrapper">'
-          + '    <div class="attitude-marker-50" title="Mốc 50 (L1: Cơ bản)"></div>'
-          + '    <div class="attitude-marker-70" title="Mốc 70 (L2: Đạt yêu cầu)"></div>'
-          + '    <div class="attitude-marker-80" title="Mốc 80 (L2: Chất lượng cao)"></div>'
-          + '    <div class="attitude-marker-90" title="Mốc 90 (L3: Xuất sắc / Mentor)"></div>'
-          + '    <div class="attitude-bar-fill ' + clsObj.fillClass + '" id="evalBar_' + sm.memberId + '" style="width: ' + pct + '%;"></div>'
-          + '  </div>'
-          + '</td>'
-          + '<td style="text-align:center;">' + scoreCellHtml + '</td>'
-          + '<td style="text-align:center;">'
-          + '  <span class="attitude-badge ' + clsObj.badgeClass + '" id="evalBadge_' + sm.memberId + '">' + clsObj.level + '</span>'
-          + '</td>'
-          + '</tr>';
+        tbody.innerHTML = sHtml;
       }
-      tbody.innerHTML = sHtml;
     }
   }
 
-  // 3. Render Cards Ghi Chú - Lý Do Xếp Loại
+  // 4. Render Cards Ghi Chú - Lý Do Xếp Loại
   var grid = document.getElementById('attitudeReasonsGrid');
   var reasonsTitle = document.getElementById('attitudeReasonsTitle');
   if (reasonsTitle) {
-    reasonsTitle.innerText = 'Ghi chú · Lý do xếp loại (' + (currentEvalCategory === 'overall' ? 'Tổng Hợp' : currentEvalCategory.toUpperCase()) + ')';
+    var catTitleMap = {
+      'overall': 'Tổng Hợp (100%)',
+      'productivity': 'Năng Suất (30%)',
+      'quality': 'Chất Lượng (40%)',
+      'rework': 'Hiệu Quả Sửa Lỗi (15%)',
+      'attitude': 'Ý Thức (15%)'
+    };
+    reasonsTitle.innerText = 'Ghi chú · Lý do xếp loại (' + (catTitleMap[currentEvalCategory] || 'Tổng Hợp') + ')';
   }
 
   if (grid) {
-    var cList = catData.members || [];
-    var gridHtml = '';
-    for (var j = 0; j < cList.length; j++) {
-      var item = cList[j];
-      var cClass = getClientEvalClassObj(item.score);
+    if (filteredMembers.length === 0) {
+      grid.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:12px;">Không có thành viên để hiển thị.</div>';
+    } else {
+      var gridHtml = '';
+      for (var j = 0; j < filteredMembers.length; j++) {
+        var item = filteredMembers[j];
+        var cClass = getClientEvalClassObj(item.score);
 
-      var reasonContentHtml = '';
-      if (canEdit && currentEvalCategory !== 'overall') {
-        reasonContentHtml = '<textarea class="attitude-reason-edit" data-cat="' + currentEvalCategory + '" data-id="' + item.memberId + '" rows="2" oninput="onReasonTextChange(\'' + currentEvalCategory + '\', \'' + item.memberId + '\', this.value)" placeholder="Ghi chú lý do xếp loại...">' + (item.reason || '') + '</textarea>';
-      } else {
-        reasonContentHtml = '<div class="attitude-reason-text">' + (item.reason || 'Chưa có ghi chú.') + '</div>';
+        var reasonContentHtml = '';
+        if (canEdit && currentEvalCategory !== 'overall') {
+          reasonContentHtml = '<textarea class="attitude-reason-edit" data-cat="' + currentEvalCategory + '" data-id="' + item.memberId + '" rows="2" oninput="onReasonTextChange(this.dataset.cat, this.dataset.id, this.value)" placeholder="Ghi chú lý do xếp loại...">' + (item.reason || '') + '</textarea>';
+        } else {
+          reasonContentHtml = '<div class="attitude-reason-text">' + (item.reason || 'Chưa có ghi chú.') + '</div>';
+        }
+
+        var miniPills = '';
+        if (currentEvalCategory === 'overall') {
+          miniPills = '<div style="display:flex; gap:6px; flex-wrap:wrap; margin: 8px 0 6px 0; font-size:11px;">'
+            + '<span style="background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:4px; color:#cbd5e1;">⚡ NS: <strong>' + item.nsScore + '</strong></span>'
+            + '<span style="background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:4px; color:#cbd5e1;">💎 CL: <strong>' + item.clScore + '</strong></span>'
+            + '<span style="background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:4px; color:#cbd5e1;">🛠️ SL: <strong>' + item.slScore + '</strong></span>'
+            + '<span style="background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:4px; color:#cbd5e1;">🌟 YT: <strong>' + item.ytScore + '</strong></span>'
+            + '</div>';
+        }
+
+        gridHtml += '<div class="attitude-reason-card ' + cClass.borderClass + '" id="evalCard_' + item.memberId + '">'
+          + '<div class="attitude-reason-card-header">'
+          + '  <div class="attitude-reason-card-title">'
+          + '    <span class="attitude-avatar" style="width:32px;height:32px;font-size:11.5px;">' + (item.initials || 'NV') + '</span>'
+          + '    <div>'
+          + '      <div style="font-weight:700;font-size:14.5px;color:#f8fafc;">' + item.rank + '. ' + item.memberName + '</div>'
+          + '      <div style="color:#64748b;font-size:11px;font-weight:500;">' + (item.role || 'Thành viên') + '</div>'
+          + '    </div>'
+          + '  </div>'
+          + '  <span class="attitude-badge ' + cClass.badgeClass + '" id="evalCardBadge_' + item.memberId + '">' + item.score + ' · ' + cClass.level + '</span>'
+          + '</div>'
+          + miniPills
+          + reasonContentHtml
+          + '</div>';
+      }
+      grid.innerHTML = gridHtml;
+    }
+  }
+}
+
+/**
+ * Xử lý khi Team Lead sửa trực tiếp các điểm con (NS, CL, SL, YT) ở bảng Tổng Hợp
+ * Tự động tính toán lại Điểm Tổng = NS*0.3 + CL*0.4 + SL*0.15 + YT*0.15 ngay lập tức!
+ */
+function onSubScoreLiveChange(memberId, criterionKey, val) {
+  var num = parseInt(val, 10);
+  if (isNaN(num)) num = 75;
+  if (num < 1) num = 1;
+  if (num > 100) num = 100;
+
+  var catMap = { 'ns': 'productivity', 'cl': 'quality', 'sl': 'rework', 'yt': 'attitude' };
+  var cat = catMap[criterionKey];
+
+  if (currentAttitudeData && currentAttitudeData[cat] && currentAttitudeData[cat].members) {
+    var sm = currentAttitudeData[cat].members.find(function(x) { return x.memberId === memberId; });
+    if (sm) {
+      sm.score = num;
+      sm.classification = getClientEvalClassObj(num).level;
+      sm.isCustom = true;
+    }
+  }
+
+  // Tính lại Overall cho thành viên này
+  if (currentAttitudeData && currentAttitudeData.overall && currentAttitudeData.overall.members) {
+    var ov = currentAttitudeData.overall.members.find(function(x) { return x.memberId === memberId; });
+    var nsObj = (currentAttitudeData.productivity && currentAttitudeData.productivity.members) ? currentAttitudeData.productivity.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var clObj = (currentAttitudeData.quality && currentAttitudeData.quality.members) ? currentAttitudeData.quality.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var slObj = (currentAttitudeData.rework && currentAttitudeData.rework.members) ? currentAttitudeData.rework.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var ytObj = (currentAttitudeData.attitude && currentAttitudeData.attitude.members) ? currentAttitudeData.attitude.members.find(function(x) { return x.memberId === memberId; }) : null;
+
+    if (ov && nsObj && clObj && slObj && ytObj) {
+      ov.nsScore = nsObj.score;
+      ov.clScore = clObj.score;
+      ov.slScore = slObj.score;
+      ov.ytScore = ytObj.score;
+
+      // Công thức: Tổng = NS×0.30 + CL×0.40 + SL×0.15 + YT×0.15 (làm tròn số nguyên)
+      ov.score = Math.round(nsObj.score * 0.30 + clObj.score * 0.40 + slObj.score * 0.15 + ytObj.score * 0.15);
+      var cls = getClientEvalClassObj(ov.score);
+      ov.classification = cls.level;
+      ov.subLevel = cls.subLevel;
+
+      var totalEl = document.getElementById('ovTotal_' + memberId);
+      if (totalEl) totalEl.innerText = ov.score;
+
+      var badgeEl = document.getElementById('ovBadge_' + memberId);
+      if (badgeEl) {
+        badgeEl.className = 'attitude-badge ' + cls.badgeClass;
+        badgeEl.innerText = cls.level + ' (' + cls.subLevel + ')';
       }
 
-      gridHtml += '<div class="attitude-reason-card ' + cClass.borderClass + '" id="evalCard_' + item.memberId + '">'
-        + '<div class="attitude-reason-card-header">'
-        + '  <div class="attitude-reason-card-title">'
-        + '    <span class="attitude-avatar" style="width:32px;height:32px;font-size:11.5px;">' + (item.initials || 'NV') + '</span>'
-        + '    <div>'
-        + '      <div style="font-weight:700;font-size:14.5px;color:#f8fafc;">' + item.rank + '. ' + item.memberName + '</div>'
-        + '      <div style="color:#64748b;font-size:11px;font-weight:500;">' + (item.role || 'Thành viên') + '</div>'
-        + '    </div>'
-        + '  </div>'
-        + '  <span class="attitude-badge ' + cClass.badgeClass + '" id="evalCardBadge_' + item.memberId + '">' + item.score + ' · ' + cClass.level + '</span>'
-        + '</div>'
-        + reasonContentHtml
-        + '</div>';
-    }
-    grid.innerHTML = gridHtml;
-  }
-}
-
-/**
- * Tương thích ngược: renderAttitudeEvaluation gọi lại renderCurrentEvaluation
- */
-function renderAttitudeEvaluation(data) {
-  currentAttitudeData = data;
-  renderCurrentEvaluation();
-}
-
-/**
- * Xử lý khi thay đổi nội dung nhận xét lý do xếp loại
- */
-function onReasonTextChange(cat, memberId, text) {
-  if (currentAttitudeData && currentAttitudeData[cat] && currentAttitudeData[cat].members) {
-    var m = currentAttitudeData[cat].members.find(function(x) { return x.memberId === memberId; });
-    if (m) {
-      m.reason = text;
-      m.isCustom = true;
+      var cardBadge = document.getElementById('evalCardBadge_' + memberId);
+      if (cardBadge) {
+        cardBadge.className = 'attitude-badge ' + cls.badgeClass;
+        cardBadge.innerText = ov.score + ' · ' + cls.level;
+      }
     }
   }
+
   markAttitudeChanged();
 }
 
 /**
- * Xử lý khi sửa điểm ô input số (1-100)
+ * Xử lý khi sửa điểm ở bảng đơn tiêu chí
  */
 function onEvalScoreInputChange(cat, memberId, val) {
   var num = parseInt(val, 10);
@@ -3288,7 +3589,7 @@ function onEvalScoreInputChange(cat, memberId, val) {
     card.className = 'attitude-reason-card ' + clsObj.borderClass;
   }
 
-  // Cập nhật trong bộ nhớ currentAttitudeData
+  // Cập nhật trong dữ liệu
   if (currentAttitudeData && currentAttitudeData[cat] && currentAttitudeData[cat].members) {
     var mObj = currentAttitudeData[cat].members.find(function(x) { return x.memberId === memberId; });
     if (mObj) {
@@ -3298,21 +3599,20 @@ function onEvalScoreInputChange(cat, memberId, val) {
     }
   }
 
-  // Tự động tính lại điểm tổng hợp (Overall) trong bộ nhớ cho thành viên này
+  // Đồng bộ lại điểm Tổng Hợp
   if (currentAttitudeData && currentAttitudeData.overall && currentAttitudeData.overall.members) {
     var ovObj = currentAttitudeData.overall.members.find(function(x) { return x.memberId === memberId; });
-    var attObj = (currentAttitudeData.attitude && currentAttitudeData.attitude.members) ? currentAttitudeData.attitude.members.find(function(x) { return x.memberId === memberId; }) : null;
-    var skillObj = (currentAttitudeData.skill && currentAttitudeData.skill.members) ? currentAttitudeData.skill.members.find(function(x) { return x.memberId === memberId; }) : null;
-    var outObj = (currentAttitudeData.output && currentAttitudeData.output.members) ? currentAttitudeData.output.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var nsObj = (currentAttitudeData.productivity && currentAttitudeData.productivity.members) ? currentAttitudeData.productivity.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var clObj = (currentAttitudeData.quality && currentAttitudeData.quality.members) ? currentAttitudeData.quality.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var slObj = (currentAttitudeData.rework && currentAttitudeData.rework.members) ? currentAttitudeData.rework.members.find(function(x) { return x.memberId === memberId; }) : null;
+    var ytObj = (currentAttitudeData.attitude && currentAttitudeData.attitude.members) ? currentAttitudeData.attitude.members.find(function(x) { return x.memberId === memberId; }) : null;
 
-    if (ovObj && attObj && skillObj && outObj) {
-      ovObj.attScore = attObj.score;
-      ovObj.attClass = attObj.classification;
-      ovObj.skillScore = skillObj.score;
-      ovObj.skillClass = skillObj.classification;
-      ovObj.outputScore = outObj.score;
-      ovObj.outputClass = outObj.classification;
-      ovObj.score = Math.round(attObj.score * 0.2 + skillObj.score * 0.5 + outObj.score * 0.3);
+    if (ovObj && nsObj && clObj && slObj && ytObj) {
+      ovObj.nsScore = nsObj.score;
+      ovObj.clScore = clObj.score;
+      ovObj.slScore = slObj.score;
+      ovObj.ytScore = ytObj.score;
+      ovObj.score = Math.round(nsObj.score * 0.30 + clObj.score * 0.40 + slObj.score * 0.15 + ytObj.score * 0.15);
       ovObj.classification = getClientEvalClassObj(ovObj.score).level;
     }
   }
@@ -3321,8 +3621,27 @@ function onEvalScoreInputChange(cat, memberId, val) {
 }
 
 /**
- * Hàm tương thích với hàm cũ
+ * Xử lý khi thay đổi nội dung nhận xét lý do xếp loại
  */
+function onReasonTextChange(cat, memberId, text) {
+  if (currentAttitudeData && currentAttitudeData[cat] && currentAttitudeData[cat].members) {
+    var m = currentAttitudeData[cat].members.find(function(x) { return x.memberId === memberId; });
+    if (m) {
+      m.reason = text;
+      m.isCustom = true;
+    }
+  }
+  markAttitudeChanged();
+}
+
+/**
+ * Tương thích ngược: renderAttitudeEvaluation gọi lại renderCurrentEvaluation
+ */
+function renderAttitudeEvaluation(data) {
+  currentAttitudeData = data;
+  renderCurrentEvaluation();
+}
+
 function onAttitudeScoreInputChange(memberId, val) {
   onEvalScoreInputChange('attitude', memberId, val);
 }
@@ -3339,7 +3658,7 @@ function markAttitudeChanged() {
 }
 
 /**
- * Team Lead lưu đánh giá Năng Lực (Attitude, Skill, Output) vào hệ thống
+ * Team Lead lưu toàn bộ đánh giá 4 tiêu chí (NS 30%, CL 40%, SL 15%, YT 15%, Tổng Hợp)
  */
 function saveAttitudeEvaluationClient() {
   if (!currentAttitudeData || !currentAttitudeData.periodKey) {
@@ -3348,12 +3667,14 @@ function saveAttitudeEvaluationClient() {
   }
 
   var evalPayload = {
+    productivity: {},
+    quality: {},
+    rework: {},
     attitude: {},
-    skill: {},
-    output: {}
+    overall: {}
   };
 
-  ['attitude', 'skill', 'output'].forEach(function(cat) {
+  ['productivity', 'quality', 'rework', 'attitude', 'overall'].forEach(function(cat) {
     if (currentAttitudeData[cat] && currentAttitudeData[cat].members) {
       currentAttitudeData[cat].members.forEach(function(m) {
         evalPayload[cat][m.memberId] = {
@@ -3365,12 +3686,12 @@ function saveAttitudeEvaluationClient() {
     }
   });
 
-  showLoading('Đang lưu đánh giá Năng Lực (Attitude - Skill - Output)...');
+  showLoading('Đang lưu đánh giá Năng Lực (4 tiêu chí: NS 30% · CL 40% · SL 15% · YT 15%)...');
   google.script.run
     .withSuccessHandler(function(res) {
       hideLoading();
       if (res && res.success) {
-        showToast('Đã lưu đánh giá Năng Lực thành công!', 'success');
+        showToast(res.message, 'success');
         loadAttitudeEvaluationData();
       } else {
         showToast(res ? res.message : 'Lỗi khi lưu đánh giá!', 'error');
@@ -3410,4 +3731,562 @@ function resetAttitudeEvaluationClient() {
     })
     .resetAttitudeEvaluation(currentAttitudeData.periodKey);
 }
+
+// ============================================================================
+// MODAL 1: THANG ĐIỂM THAM CHIẾU (RUBRIC 5 MỨC)
+// ============================================================================
+function openRubricModal() {
+  var modal = document.getElementById('evalRubricModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  renderRubricTable();
+}
+
+function closeRubricModal() {
+  var modal = document.getElementById('evalRubricModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function switchRubricModalRole(role) {
+  currentRubricModalRole = role || 'Annotator';
+  var btnAnn = document.getElementById('btnRubricRoleAnnotator');
+  var btnQC = document.getElementById('btnRubricRoleQC');
+  if (btnAnn) btnAnn.className = 'eval-role-btn' + (currentRubricModalRole === 'Annotator' ? ' active' : '');
+  if (btnQC) btnQC.className = 'eval-role-btn' + (currentRubricModalRole === 'QC' ? ' active' : '');
+  renderRubricTable();
+}
+
+function renderRubricTable() {
+  var tbody = document.getElementById('evalRubricTableBody');
+  if (!tbody) return;
+
+  var rubricList = (currentAttitudeData && currentAttitudeData.referenceRubric) ? currentAttitudeData.referenceRubric : [];
+  var filtered = rubricList.filter(function(r) { return r.role === currentRubricModalRole; });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">Đang nạp dữ liệu Rubric...</td></tr>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < filtered.length; i++) {
+    var item = filtered[i];
+    html += '<tr>'
+      + '<td>'
+      + '  <div style="font-weight:800;color:#38bdf8;font-size:13px;">' + item.criterion + '</div>'
+      + '  <div style="font-weight:700;color:#f8fafc;font-size:12.5px;margin-top:2px;">' + item.subCriterion + '</div>'
+      + '  <small style="color:var(--text-muted);font-size:11px;line-height:1.3;display:block;margin-top:4px;">' + (item.detailNote || '') + '</small>'
+      + '</td>'
+      + '<td style="background:rgba(16,185,129,0.03);">' + item.l3 + '</td>'
+      + '<td style="background:rgba(37,99,235,0.03);">' + item.l2_high + '</td>'
+      + '<td style="background:rgba(2,132,199,0.03);">' + item.l2_low + '</td>'
+      + '<td style="background:rgba(245,158,11,0.03);">' + item.l1_mid + '</td>'
+      + '<td style="background:rgba(239,68,68,0.03);">' + item.below_60 + '</td>'
+      + '</tr>';
+  }
+  tbody.innerHTML = html;
+}
+
+// ============================================================================
+// MODAL 2: TỪ ĐIỂN NĂNG LỰC & DANH SÁCH KỸ NĂNG CẦN ĐÁNH GIÁ (4 NHÓM)
+// ============================================================================
+function openCompetencyModal() {
+  var modal = document.getElementById('evalCompetencyModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  renderCompetencyCards();
+}
+
+function closeCompetencyModal() {
+  var modal = document.getElementById('evalCompetencyModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function switchCompetencyModalRole(role) {
+  currentCompetencyModalRole = role || 'annotator';
+  var btnAnn = document.getElementById('btnCompRoleAnnotator');
+  var btnQC = document.getElementById('btnCompRoleQC');
+  if (btnAnn) btnAnn.className = 'eval-role-btn' + (currentCompetencyModalRole === 'annotator' ? ' active' : '');
+  if (btnQC) btnQC.className = 'eval-role-btn' + (currentCompetencyModalRole === 'qc' ? ' active' : '');
+  renderCompetencyCards();
+}
+
+function renderCompetencyCards() {
+  var container = document.getElementById('evalCompetencyContainer');
+  if (!container) return;
+
+  var compMatrix = (currentAttitudeData && currentAttitudeData.competencyMatrix) ? currentAttitudeData.competencyMatrix : {};
+  var skills = compMatrix[currentCompetencyModalRole] || [];
+
+  if (skills.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);">Đang nạp từ điển năng lực...</div>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < skills.length; i++) {
+    var sk = skills[i];
+    html += '<div class="competency-card">'
+      + '<div class="competency-header">'
+      + '  <div style="display:flex;align-items:center;gap:8px;">'
+      + '    <span style="font-size:18px;">' + (sk.groupIcon || '🎯') + '</span>'
+      + '    <div>'
+      + '      <div class="competency-name">' + sk.skillName + '</div>'
+      + '      <span style="font-size:11px;color:var(--text-muted);font-weight:600;">' + sk.group + '</span>'
+      + '    </div>'
+      + '  </div>'
+      + '  <span class="competency-metric-pill">' + sk.relatedMetric + '</span>'
+      + '</div>'
+      + '<div class="competency-def">📖 <strong>Định nghĩa:</strong> ' + sk.definition + '</div>'
+      + '<div class="competency-behaviors">'
+      + '  <div class="behavior-box good">'
+      + '    <div style="font-weight:800;color:#10b981;margin-bottom:4px;display:flex;align-items:center;gap:6px;"><span>✅</span> Biểu hiện tốt:</div>'
+      + '    ' + sk.goodBehavior
+      + '  </div>'
+      + '  <div class="behavior-box poor">'
+      + '    <div style="font-weight:800;color:#ef4444;margin-bottom:4px;display:flex;align-items:center;gap:6px;"><span>⚠️</span> Biểu hiện chưa tốt:</div>'
+      + '    ' + sk.poorBehavior
+      + '  </div>'
+      + '</div>'
+      + '</div>';
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================================
+// MODAL 3: CÀI ĐẶT NGƯỠNG ĐỊNH LƯỢNG ĐÁNH GIÁ (TEAM LEAD)
+// ============================================================================
+function openThresholdModal() {
+  var modal = document.getElementById('evalThresholdModal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+
+  var th = (currentAttitudeData && currentAttitudeData.thresholds) ? currentAttitudeData.thresholds : null;
+  if (th) {
+    if (th.annotator) {
+      if (document.getElementById('th_ann_output_std')) document.getElementById('th_ann_output_std').value = th.annotator.output_standard || 1200;
+      if (document.getElementById('th_ann_output_l3')) document.getElementById('th_ann_output_l3').value = th.annotator.output_l3 || 2000;
+      if (document.getElementById('th_ann_output_l2_low')) document.getElementById('th_ann_output_l2_low').value = th.annotator.output_l2_low || 900;
+      if (document.getElementById('th_ann_output_l1')) document.getElementById('th_ann_output_l1').value = th.annotator.output_l1 || 600;
+      if (document.getElementById('th_ann_acc_l3')) document.getElementById('th_ann_acc_l3').value = th.annotator.acc_l3 || 98.0;
+      if (document.getElementById('th_ann_acc_l2_high')) document.getElementById('th_ann_acc_l2_high').value = th.annotator.acc_l2_high || 95.0;
+      if (document.getElementById('th_ann_rwk_l3')) document.getElementById('th_ann_rwk_l3').value = th.annotator.rework_l3 || 2.0;
+      if (document.getElementById('th_ann_rwk_l2_high')) document.getElementById('th_ann_rwk_l2_high').value = th.annotator.rework_l2_high || 5.0;
+    }
+    if (th.qc) {
+      if (document.getElementById('th_qc_vol_l3')) document.getElementById('th_qc_vol_l3').value = th.qc.volume_l3 || 120;
+      if (document.getElementById('th_qc_vol_l2_high')) document.getElementById('th_qc_vol_l2_high').value = th.qc.volume_l2_high || 100;
+      if (document.getElementById('th_qc_miss_l3')) document.getElementById('th_qc_miss_l3').value = th.qc.miss_l3 || 1.0;
+      if (document.getElementById('th_qc_miss_l2_high')) document.getElementById('th_qc_miss_l2_high').value = th.qc.miss_l2_high || 3.0;
+    }
+  }
+}
+
+function closeThresholdModal() {
+  var modal = document.getElementById('evalThresholdModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function saveThresholdsClient() {
+  var payload = {
+    annotator: {
+      output_standard: parseFloat(document.getElementById('th_ann_output_std').value || 1200),
+      output_l3: parseFloat(document.getElementById('th_ann_output_l3').value || 2000),
+      output_l2_high: parseFloat(document.getElementById('th_ann_output_std').value || 1200),
+      output_l2_low: parseFloat(document.getElementById('th_ann_output_l2_low').value || 900),
+      output_l1: parseFloat(document.getElementById('th_ann_output_l1').value || 600),
+      acc_l3: parseFloat(document.getElementById('th_ann_acc_l3').value || 98.0),
+      acc_l2_high: parseFloat(document.getElementById('th_ann_acc_l2_high').value || 95.0),
+      acc_l2_low: 90.0,
+      acc_l1: 80.0,
+      rework_l3: parseFloat(document.getElementById('th_ann_rwk_l3').value || 2.0),
+      rework_l2_high: parseFloat(document.getElementById('th_ann_rwk_l2_high').value || 5.0),
+      rework_l2_low: 10.0,
+      rework_l1: 18.0
+    },
+    qc: {
+      volume_l3: parseFloat(document.getElementById('th_qc_vol_l3').value || 120),
+      volume_l2_high: parseFloat(document.getElementById('th_qc_vol_l2_high').value || 100),
+      volume_l2_low: 85,
+      volume_l1: 70,
+      acc_l3: 99.0,
+      acc_l2_high: 96.0,
+      acc_l2_low: 92.0,
+      acc_l1: 85.0,
+      miss_l3: parseFloat(document.getElementById('th_qc_miss_l3').value || 1.0),
+      miss_l2_high: parseFloat(document.getElementById('th_qc_miss_l2_high').value || 3.0),
+      miss_l2_low: 6.0,
+      miss_l1: 10.0
+    }
+  };
+
+  showLoading('Đang lưu cài đặt ngưỡng đánh giá...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        closeThresholdModal();
+        loadAttitudeEvaluationData();
+      } else {
+        showToast(res ? res.message : 'Lỗi khi lưu ngưỡng!', 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi lưu ngưỡng: ' + err.message, 'error');
+    })
+    .saveEvaluationThresholds(payload);
+}
+
+function resetThresholdsClient() {
+  if (document.getElementById('th_ann_output_std')) document.getElementById('th_ann_output_std').value = 1200;
+  if (document.getElementById('th_ann_output_l3')) document.getElementById('th_ann_output_l3').value = 2000;
+  if (document.getElementById('th_ann_output_l2_low')) document.getElementById('th_ann_output_l2_low').value = 900;
+  if (document.getElementById('th_ann_output_l1')) document.getElementById('th_ann_output_l1').value = 600;
+  if (document.getElementById('th_ann_acc_l3')) document.getElementById('th_ann_acc_l3').value = 98.0;
+  if (document.getElementById('th_ann_acc_l2_high')) document.getElementById('th_ann_acc_l2_high').value = 95.0;
+  if (document.getElementById('th_ann_rwk_l3')) document.getElementById('th_ann_rwk_l3').value = 2.0;
+  if (document.getElementById('th_ann_rwk_l2_high')) document.getElementById('th_ann_rwk_l2_high').value = 5.0;
+  if (document.getElementById('th_qc_vol_l3')) document.getElementById('th_qc_vol_l3').value = 120;
+  if (document.getElementById('th_qc_vol_l2_high')) document.getElementById('th_qc_vol_l2_high').value = 100;
+  if (document.getElementById('th_qc_miss_l3')) document.getElementById('th_qc_miss_l3').value = 1.0;
+  if (document.getElementById('th_qc_miss_l2_high')) document.getElementById('th_qc_miss_l2_high').value = 3.0;
+  showToast('Đã khôi phục các giá trị chuẩn mặc định trên form!', 'info');
+}
+
+
+// ============================================================================
+// BÁO CÁO ĐÁNH GIÁ TTS 3 ĐẦU ĐIỂM (ATTITUDE 20% · SKILL 50% · OUTPUT 30%)
+// ============================================================================
+var currentTtsEvalData = null;
+var currentTtsEvalCategory = 'overall'; // 'overall' | 'attitude' | 'skill' | 'output'
+
+function switchTtsEvalCategory(cat) {
+  currentTtsEvalCategory = cat || 'overall';
+  [
+    { id: 'ttsTabBtnAttitude', cat: 'attitude' },
+    { id: 'ttsTabBtnSkill', cat: 'skill' },
+    { id: 'ttsTabBtnOutput', cat: 'output' },
+    { id: 'ttsTabBtnOverall', cat: 'overall' }
+  ].forEach(function(t) {
+    var el = document.getElementById(t.id);
+    if (el) el.classList.toggle('active', t.cat === currentTtsEvalCategory);
+  });
+  renderTtsEval();
+}
+
+function toggleTtsRefMatrix() {
+  var box = document.getElementById('ttsRefMatrixBox');
+  if (box) box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+}
+
+function getTtsClientClassObj(score) {
+  var s = Math.round(Number(score) || 0);
+  if (s >= 90) return { level: 'L3', bracket: '90-100', badgeClass: 'badge-l3', fillClass: 'fill-l3', borderClass: 'card-border-l3' };
+  if (s >= 80) return { level: 'L2', bracket: '80-89', badgeClass: 'badge-l2', fillClass: 'fill-l2', borderClass: 'card-border-l2' };
+  if (s >= 70) return { level: 'L2', bracket: '70-79', badgeClass: 'badge-l2-low', fillClass: 'fill-l2-low', borderClass: 'card-border-l2-low' };
+  if (s >= 50) return { level: 'L1', bracket: '50-69', badgeClass: 'badge-l1', fillClass: 'fill-l1', borderClass: 'card-border-l1' };
+  return { level: '< L1', bracket: 'Dưới 50', badgeClass: 'badge-below', fillClass: 'fill-below', borderClass: 'card-border-below' };
+}
+
+function loadTtsEvalData() {
+  var weekSelect = document.getElementById('ttsEvalWeekSelect');
+  var weekVal = weekSelect ? weekSelect.value : '';
+
+  showLoading('Đang tải báo cáo đánh giá TTS (Attitude · Skill · Output)...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (!res || !res.success) {
+        showToast(res ? res.message : 'Không thể tải báo cáo đánh giá TTS!', 'error');
+        return;
+      }
+      currentTtsEvalData = res;
+      renderTtsEval();
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi tải đánh giá TTS: ' + err.message, 'error');
+    })
+    .getTtsEvaluationReport(weekVal);
+}
+
+function renderTtsEval() {
+  var data = currentTtsEvalData;
+  if (!data) return;
+
+  var canEdit = (AppState.currentUser && (AppState.currentUser.role === 'Team Lead' || AppState.currentUser.role === 'ADMIN' || AppState.currentUser.role === 'Annotator + QC'));
+
+  var btnSave = document.getElementById('btnSaveTtsEval');
+  var btnReset = document.getElementById('btnResetTtsEval');
+  if (btnSave) {
+    btnSave.style.display = canEdit ? 'inline-flex' : 'none';
+    btnSave.style.boxShadow = '';
+    btnSave.innerHTML = '💾 Lưu Đánh Giá (Team Lead)';
+  }
+  if (btnReset) {
+    btnReset.style.display = (canEdit && data.isSaved) ? 'inline-flex' : 'none';
+  }
+
+  var catData = data[currentTtsEvalCategory] || data.overall;
+  if (!catData) return;
+
+  var elHeaderTag = document.getElementById('ttsEvalHeaderTag');
+  var elTitle = document.getElementById('ttsEvalMainTitle');
+  var elAvg = document.getElementById('ttsEvalAvgStat');
+  var elAvgLabel = document.getElementById('ttsEvalAvgLabel');
+  var elGood = document.getElementById('ttsEvalGoodStat');
+  var elDesc = document.getElementById('ttsEvalBannerDesc');
+  var elFootLeft = document.getElementById('ttsEvalFooterLeft');
+  var elFootRight = document.getElementById('ttsEvalFooterRight');
+
+  if (elHeaderTag) elHeaderTag.innerText = (data.teamName || 'VINFAST · TEAM T1 3D LIDAR') + ' · TEAM LEAD ' + (data.teamLead || 'TEAM LEAD').toUpperCase();
+  if (elTitle) elTitle.innerText = catData.title || 'Báo cáo Đánh giá TTS';
+  if (elAvg) elAvg.innerText = catData.avgTeamScore || '--';
+  if (elAvgLabel) elAvgLabel.innerText = currentTtsEvalCategory === 'overall' ? 'TB ĐIỂM TỔNG HỢP' : ('TB ' + currentTtsEvalCategory.toUpperCase());
+  if (elGood) elGood.innerText = catData.goodRatio || '--';
+  if (elDesc) elDesc.innerHTML = '<strong>' + (catData.desc || '') + '</strong> (Tuần ' + (data.displayRange || '') + '). Mentor: <strong>' + (data.mentor || 'Mentor') + '</strong> · Team Lead: <strong>' + (data.teamLead || 'Team Lead') + '</strong>.';
+  if (elFootLeft) elFootLeft.innerText = 'Báo cáo Đánh giá TTS (Attitude · Skill · Output) · ' + (data.teamName || 'Team T1 3D LIDAR');
+  if (elFootRight) elFootRight.innerText = 'Team lead: ' + (data.teamLead || 'Team Lead');
+
+  var thead = document.getElementById('ttsEvalTableHead');
+  var tbody = document.getElementById('ttsEvalTableBody');
+  var list = catData.members || [];
+
+  if (currentTtsEvalCategory === 'overall') {
+    if (thead) {
+      thead.innerHTML = '<tr>'
+        + '<th style="width:48px;text-align:center;">#</th>'
+        + '<th style="width:220px;">THÀNH VIÊN</th>'
+        + '<th style="width:140px;text-align:center;">ATTITUDE (20%)</th>'
+        + '<th style="width:140px;text-align:center;">SKILL (50%)</th>'
+        + '<th style="width:140px;text-align:center;">OUTPUT (30%)</th>'
+        + '<th style="width:120px;text-align:center;">TỔNG ĐIỂM</th>'
+        + '<th style="width:120px;text-align:center;">XẾP LOẠI</th>'
+        + '</tr>';
+    }
+    if (tbody) {
+      var oHtml = '';
+      for (var i = 0; i < list.length; i++) {
+        var om = list[i];
+        var ovCls = getTtsClientClassObj(om.score);
+        var attCell = canEdit
+          ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.attScore + '" data-mid="' + om.memberId + '" data-key="att" oninput="onTtsSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:64px;text-align:center;font-weight:700;padding:3px 4px;">'
+          : '<strong>' + om.attScore + '</strong>';
+        var skCell = canEdit
+          ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.skillScore + '" data-mid="' + om.memberId + '" data-key="skill" oninput="onTtsSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:64px;text-align:center;font-weight:700;padding:3px 4px;">'
+          : '<strong>' + om.skillScore + '</strong>';
+        var outCell = canEdit
+          ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + om.outputScore + '" data-mid="' + om.memberId + '" data-key="out" oninput="onTtsSubScoreLiveChange(this.dataset.mid, this.dataset.key, this.value)" style="width:64px;text-align:center;font-weight:700;padding:3px 4px;">'
+          : '<strong>' + om.outputScore + '</strong>';
+
+        oHtml += '<tr class="attitude-row">'
+          + '<td class="attitude-rank-col">' + om.rankStr + '</td>'
+          + '<td><div class="attitude-member-col"><span class="attitude-avatar">' + om.initials + '</span><div><div class="attitude-name-text">' + om.memberName + '</div><small style="color:var(--text-muted);">' + (om.role || '') + '</small></div></div></td>'
+          + '<td style="text-align:center;">' + attCell + '</td>'
+          + '<td style="text-align:center;">' + skCell + '</td>'
+          + '<td style="text-align:center;">' + outCell + '</td>'
+          + '<td style="text-align:center;"><span class="attitude-score-num" id="ttsOvTotal_' + om.memberId + '" style="font-size:22px;color:#38bdf8;">' + om.score + '</span></td>'
+          + '<td style="text-align:center;"><span class="attitude-badge ' + ovCls.badgeClass + '" id="ttsOvBadge_' + om.memberId + '">' + ovCls.level + '</span></td>'
+          + '</tr>';
+      }
+      tbody.innerHTML = oHtml;
+    }
+  } else {
+    if (thead) {
+      thead.innerHTML = '<tr>'
+        + '<th style="width:48px;text-align:center;">#</th>'
+        + '<th style="width:220px;">THÀNH VIÊN</th>'
+        + '<th>TIẾN TRÌNH ĐIỂM SỐ · THANG 1–100</th>'
+        + '<th style="width:90px;text-align:center;">ĐIỂM</th>'
+        + '<th style="width:120px;text-align:center;">XẾP LOẠI</th>'
+        + '</tr>';
+    }
+    if (tbody) {
+      var sHtml = '';
+      for (var k = 0; k < list.length; k++) {
+        var sm = list[k];
+        var pct = Math.max(3, Math.min(100, sm.score));
+        var cls = getTtsClientClassObj(sm.score);
+        var scoreHtml = canEdit
+          ? '<input type="number" min="1" max="100" class="form-input attitude-score-input" value="' + sm.score + '" data-cat="' + currentTtsEvalCategory + '" data-mid="' + sm.memberId + '" oninput="onTtsScoreInputChange(this.dataset.cat, this.dataset.mid, this.value)" style="width:70px;text-align:center;font-weight:800;font-size:16px;padding:3px 6px;">'
+          : '<span class="attitude-score-num">' + sm.score + '</span>';
+
+        sHtml += '<tr class="attitude-row">'
+          + '<td class="attitude-rank-col">' + sm.rankStr + '</td>'
+          + '<td><div class="attitude-member-col"><span class="attitude-avatar">' + sm.initials + '</span><div><div class="attitude-name-text">' + sm.memberName + '</div><small style="color:var(--text-muted);">' + (sm.role || '') + '</small></div></div></td>'
+          + '<td class="attitude-bar-cell"><div class="attitude-bar-wrapper">'
+          + '  <div class="attitude-marker-50" title="Mốc 50"></div>'
+          + '  <div class="attitude-marker-70" title="Mốc 70"></div>'
+          + '  <div class="attitude-marker-80" title="Mốc 80"></div>'
+          + '  <div class="attitude-marker-90" title="Mốc 90"></div>'
+          + '  <div class="attitude-bar-fill ' + cls.fillClass + '" id="ttsBar_' + sm.memberId + '" style="width:' + pct + '%;"></div>'
+          + '</div></td>'
+          + '<td style="text-align:center;">' + scoreHtml + '</td>'
+          + '<td style="text-align:center;"><span class="attitude-badge ' + cls.badgeClass + '" id="ttsBadge_' + sm.memberId + '">' + cls.level + '</span></td>'
+          + '</tr>';
+      }
+      tbody.innerHTML = sHtml;
+    }
+  }
+
+  var grid = document.getElementById('ttsEvalReasonsGrid');
+  var rTitle = document.getElementById('ttsEvalReasonsTitle');
+  if (rTitle) {
+    var map = { overall: 'Tổng Hợp', attitude: 'Attitude (20%)', skill: 'Skill (50%)', output: 'Output (30%)' };
+    rTitle.innerText = 'Ghi chú · Lý do xếp loại (' + (map[currentTtsEvalCategory] || '') + ')';
+  }
+  if (grid) {
+    var gHtml = '';
+    for (var j = 0; j < list.length; j++) {
+      var item = list[j];
+      var cCls = getTtsClientClassObj(item.score);
+      var rContent = (canEdit && currentTtsEvalCategory !== 'overall')
+        ? '<textarea class="attitude-reason-edit" rows="2" data-cat="' + currentTtsEvalCategory + '" data-mid="' + item.memberId + '" oninput="onTtsReasonTextChange(this.dataset.cat, this.dataset.mid, this.value)">' + (item.reason || '') + '</textarea>'
+        : '<div class="attitude-reason-text">' + (item.reason || 'Chưa có ghi chú.') + '</div>';
+      var pills = currentTtsEvalCategory === 'overall'
+        ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:11px;">'
+          + '<span style="background:rgba(255,255,255,0.06);padding:2px 8px;border-radius:4px;">🌟 Att: <strong>' + item.attScore + '</strong></span>'
+          + '<span style="background:rgba(255,255,255,0.06);padding:2px 8px;border-radius:4px;">⚡ Skill: <strong>' + item.skillScore + '</strong></span>'
+          + '<span style="background:rgba(255,255,255,0.06);padding:2px 8px;border-radius:4px;">📦 Out: <strong>' + item.outputScore + '</strong></span>'
+          + '</div>'
+        : '';
+
+      gHtml += '<div class="attitude-reason-card ' + cCls.borderClass + '" id="ttsCard_' + item.memberId + '">'
+        + '<div class="attitude-reason-card-header">'
+        + '  <div class="attitude-reason-card-title">'
+        + '    <span class="attitude-avatar" style="width:32px;height:32px;font-size:11.5px;">' + item.initials + '</span>'
+        + '    <div><div style="font-weight:700;font-size:14.5px;color:#f8fafc;">' + item.rank + '. ' + item.memberName + '</div><div style="color:#64748b;font-size:11px;">' + (item.role || '') + '</div></div>'
+        + '  </div>'
+        + '  <span class="attitude-badge ' + cCls.badgeClass + '" id="ttsCardBadge_' + item.memberId + '">' + item.score + ' · ' + cCls.level + '</span>'
+        + '</div>' + pills + rContent + '</div>';
+    }
+    grid.innerHTML = gHtml;
+  }
+}
+
+function onTtsSubScoreLiveChange(memberId, key, val) {
+  var num = Math.max(1, Math.min(100, parseInt(val, 10) || 75));
+  var catMap = { att: 'attitude', skill: 'skill', out: 'output' };
+  var cat = catMap[key];
+  if (!currentTtsEvalData || !cat) return;
+
+  var m = (currentTtsEvalData[cat].members || []).find(function(x) { return x.memberId === memberId; });
+  if (m) { m.score = num; m.isCustom = true; }
+
+  var attM = (currentTtsEvalData.attitude.members || []).find(function(x) { return x.memberId === memberId; });
+  var skM = (currentTtsEvalData.skill.members || []).find(function(x) { return x.memberId === memberId; });
+  var outM = (currentTtsEvalData.output.members || []).find(function(x) { return x.memberId === memberId; });
+  var ovM = (currentTtsEvalData.overall.members || []).find(function(x) { return x.memberId === memberId; });
+  if (attM && skM && outM && ovM) {
+    ovM.attScore = attM.score; ovM.skillScore = skM.score; ovM.outputScore = outM.score;
+    ovM.score = Math.round(attM.score * 0.20 + skM.score * 0.50 + outM.score * 0.30);
+    var cls = getTtsClientClassObj(ovM.score);
+    ovM.classification = cls.level;
+    var tEl = document.getElementById('ttsOvTotal_' + memberId);
+    if (tEl) tEl.innerText = ovM.score;
+    var bEl = document.getElementById('ttsOvBadge_' + memberId);
+    if (bEl) { bEl.className = 'attitude-badge ' + cls.badgeClass; bEl.innerText = cls.level; }
+    var cbEl = document.getElementById('ttsCardBadge_' + memberId);
+    if (cbEl) { cbEl.className = 'attitude-badge ' + cls.badgeClass; cbEl.innerText = ovM.score + ' · ' + cls.level; }
+  }
+  markTtsEvalChanged();
+}
+
+function onTtsScoreInputChange(cat, memberId, val) {
+  var num = Math.max(1, Math.min(100, parseInt(val, 10) || 75));
+  var cls = getTtsClientClassObj(num);
+  var bar = document.getElementById('ttsBar_' + memberId);
+  if (bar) { bar.style.width = num + '%'; bar.className = 'attitude-bar-fill ' + cls.fillClass; }
+  var badge = document.getElementById('ttsBadge_' + memberId);
+  if (badge) { badge.className = 'attitude-badge ' + cls.badgeClass; badge.innerText = cls.level; }
+  var cBadge = document.getElementById('ttsCardBadge_' + memberId);
+  if (cBadge) { cBadge.className = 'attitude-badge ' + cls.badgeClass; cBadge.innerText = num + ' · ' + cls.level; }
+  var card = document.getElementById('ttsCard_' + memberId);
+  if (card) card.className = 'attitude-reason-card ' + cls.borderClass;
+
+  if (currentTtsEvalData && currentTtsEvalData[cat]) {
+    var m = (currentTtsEvalData[cat].members || []).find(function(x) { return x.memberId === memberId; });
+    if (m) { m.score = num; m.classification = cls.level; m.isCustom = true; }
+    var attM = (currentTtsEvalData.attitude.members || []).find(function(x) { return x.memberId === memberId; });
+    var skM = (currentTtsEvalData.skill.members || []).find(function(x) { return x.memberId === memberId; });
+    var outM = (currentTtsEvalData.output.members || []).find(function(x) { return x.memberId === memberId; });
+    var ovM = (currentTtsEvalData.overall.members || []).find(function(x) { return x.memberId === memberId; });
+    if (attM && skM && outM && ovM) {
+      ovM.attScore = attM.score; ovM.skillScore = skM.score; ovM.outputScore = outM.score;
+      ovM.score = Math.round(attM.score * 0.20 + skM.score * 0.50 + outM.score * 0.30);
+    }
+  }
+  markTtsEvalChanged();
+}
+
+function onTtsReasonTextChange(cat, memberId, text) {
+  if (currentTtsEvalData && currentTtsEvalData[cat]) {
+    var m = (currentTtsEvalData[cat].members || []).find(function(x) { return x.memberId === memberId; });
+    if (m) { m.reason = text; m.isCustom = true; }
+  }
+  markTtsEvalChanged();
+}
+
+function markTtsEvalChanged() {
+  var btn = document.getElementById('btnSaveTtsEval');
+  if (btn) {
+    btn.style.boxShadow = '0 0 14px rgba(245, 158, 11, 0.7)';
+    btn.innerHTML = '💾 Lưu Đánh Giá (Đã thay đổi*)';
+  }
+}
+
+function saveTtsEvalClient() {
+  if (!currentTtsEvalData || !currentTtsEvalData.periodKey) {
+    showToast('Chưa có thông tin tuần để lưu!', 'error');
+    return;
+  }
+  var payload = { attitude: {}, skill: {}, output: {}, overall: {} };
+  ['attitude', 'skill', 'output', 'overall'].forEach(function(cat) {
+    if (currentTtsEvalData[cat] && currentTtsEvalData[cat].members) {
+      currentTtsEvalData[cat].members.forEach(function(m) {
+        payload[cat][m.memberId] = { score: m.score, classification: m.classification, reason: m.reason || '' };
+      });
+    }
+  });
+  showLoading('Đang lưu báo cáo đánh giá TTS...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadTtsEvalData();
+      } else {
+        showToast(res ? res.message : 'Lỗi khi lưu!', 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi lưu đánh giá TTS: ' + err.message, 'error');
+    })
+    .saveTtsEvaluationReport(currentTtsEvalData.periodKey, payload);
+}
+
+function resetTtsEvalClient() {
+  if (!currentTtsEvalData || !currentTtsEvalData.periodKey) return;
+  if (!confirm('Khôi phục lại điểm đánh giá TTS tự động cho tuần này?')) return;
+  showLoading('Đang khôi phục đánh giá TTS tự động...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadTtsEvalData();
+      } else {
+        showToast(res ? res.message : 'Lỗi khi khôi phục!', 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      hideLoading();
+      showToast('Lỗi khôi phục: ' + err.message, 'error');
+    })
+    .resetTtsEvaluationReport(currentTtsEvalData.periodKey);
+}
+
 </script>
